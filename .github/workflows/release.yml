@@ -164,7 +164,7 @@ jobs:
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
             echo "::error::flatpak-builder FAILED"
-            cat flatpak-debug.log
+            echo "::error::Debug log: $(cat flatpak-debug.log)"
             exit 1
           fi
           echo "flatpak-builder succeeded"
