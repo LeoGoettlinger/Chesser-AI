@@ -36,7 +36,8 @@ jobs:
       - name: Build .deb
         run: |
           VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
-          cargo deb --release --no-strip --package chesser-cli --deb-version "$VERSION"
+          cd crates/chesser-cli
+          cargo deb --release --no-strip --deb-version "$VERSION"
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
@@ -256,18 +257,15 @@ jobs:
       - name: Install WiX Toolset
         run: |
           choco install wix3 --yes --no-progress
+          # Add WiX to PATH for subsequent steps
+          $wixBin = (Get-ChildItem "$env:ProgramFiles(x86)\WiX Toolset" -Recurse -Filter "candle.exe" | Select-Object -First 1).DirectoryName
+          echo "$wixBin" >> $env:GITHUB_PATH
 
       - name: Build .msi
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
-
-          # Find WiX bin directory (choco installs to a versioned path)
-          $wixBin = Get-ChildItem "$env:ProgramFiles(x86)\WiX Toolset" -Recurse -Filter "candle.exe" | Select-Object -First 1 -ExpandProperty DirectoryName
-          if ($wixBin) {
-            $env:PATH = "$wixBin;$env:PATH"
-          }
 
           # Create WiX XML (version must be dot-separated digits)
           $versionClean = ($version -replace '[^0-9.]', '')
