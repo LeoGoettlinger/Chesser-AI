@@ -159,7 +159,7 @@ jobs:
           set +e
           echo "::error::Starting flatpak build step"
           # Build into system flatpak repo (flatpak-builder default)
-          flatpak-builder --force-clean flatpak/chesser.json > flatpak-debug.log 2>&1
+          flatpak-builder flatpak/chesser.json --force-clean > flatpak-debug.log 2>&1
           BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
