@@ -157,10 +157,16 @@ jobs:
       - name: Build flatpak
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
-          # Install from local repo to make app available for bundling
-          flatpak remote-add --if-not-exists local flatpak/repo --no-gpg-verify || true
-          flatpak install --noninteractive local com.github.ChesserAI.Chesser || true
-          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser
+          # Debug: list refs in repo
+          echo "=== Repo refs ==="
+          flatpak --repo=flatpak/repo list --columns=ref 2>&1 || true
+          # Bundle
+          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1 || {
+            echo "=== FLATPAK BUNDLE ERROR with app-id ==="
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1
+            echo "=== END FLATPAK ERROR ==="
+            exit 1
+          }
           ls -la chesser-${{ github.ref_name }}.flatpak
 
       - name: Upload .flatpak
@@ -303,6 +309,12 @@ jobs:
           $wixDir = Split-Path $candlePath -Parent
           $env:PATH = "$wixDir;$env:PATH"
 
+          # Debug: show WiX dir contents
+          Write-Host "=== WiX dir contents ==="
+          Get-ChildItem $wixDir -Name | Select-Object -First 15
+          Write-Host "=== candle version ==="
+          & candle --version 2>&1
+
           # Create WiX XML
           $versionClean = ($version -replace '[^0-9.]', '')
           if ($versionClean -notmatch '^\d+\.\d+\.\d+') {
@@ -337,10 +349,12 @@ jobs:
           Write-Host "WiX dir: $wixDir"
           Write-Host "Candle: $(Get-Command candle -ErrorAction SilentlyContinue)"
           
-          & candle "-arch" "x86" "-out" "chesser.wixobj" $wixXmlPath
+          Write-Host "=== Running candle ==="
+          & candle "-arch" "x86" "-out" "chesser.wixobj" $wixXmlPath 2>&1
           if ($LASTEXITCODE -ne 0) { Write-Error "candle failed with exit code $LASTEXITCODE"; exit 1 }
           
-          & light "-out" "chesser-$version.msi" "chesser.wixobj"
+          Write-Host "=== Running light ==="
+          & light "-out" "chesser-$version.msi" "chesser.wixobj" 2>&1
           if ($LASTEXITCODE -ne 0) { Write-Error "light failed with exit code $LASTEXITCODE"; exit 1 }
           
           Write-Host "MSI built: chesser-$version.msi"
