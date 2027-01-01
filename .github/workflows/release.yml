@@ -19,36 +19,52 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-gnu
 
       - name: Install build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev
+          sudo apt-get install -y pkg-config libssl-dev dpkg-dev
 
       - name: Build release
         run: cargo build --release
 
-      - name: Install cargo-deb
-        run: cargo install cargo-deb --locked
-
-      - name: Build .deb
+      - name: Build .deb manually
         run: |
           VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
-          cd crates/chesser-cli
-          cargo deb --release --no-strip --deb-version "$VERSION"
+          ARCH=amd64
+          PKG_DIR="chesser-${VERSION}-${ARCH}"
+
+          mkdir -p "$PKG_DIR/usr/bin"
+          mkdir -p "$PKG_DIR/DEBIAN"
+          cp target/release/chesser "$PKG_DIR/usr/bin/chesser"
+
+          cat > "$PKG_DIR/DEBIAN/control" <<EOF
+          Package: chesser-ai
+          Version: ${VERSION}
+          Section: games
+          Priority: optional
+          Architecture: ${ARCH}
+          Maintainer: Chesser-AI Contributors
+          Depends: libc6, libssl3
+          Description: Chesser-AI — Chess AI with rules toggle, bots, LLM integration and AI-vs-AI arena
+           Chesser-AI is a complete chess AI application in Rust with a rules toggle,
+          bot players, LLM integration, and AI-vs-AI arena mode with telemetry.
+          EOF
+
+          chmod 755 "$PKG_DIR/usr/bin/chesser"
+
+          dpkg-deb --build --root-owner-group "chesser-${VERSION}-${ARCH}" "chesser-${VERSION}-${ARCH}.deb"
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
           name: chesser-deb
-          path: target/release/chesser_*.deb
+          path: chesser-*.deb
 
       - name: Upload to Release
         uses: softprops/action-gh-release@v2
         with:
-          files: target/release/chesser_*.deb
+          files: chesser-*.deb
           tag_name: ${{ github.ref_name }}
 
   # ─── Linux: .flatpak ──────────────────────────────────────────────────────
@@ -138,7 +154,7 @@ jobs:
       - name: Build flatpak
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
-          flatpak build-bundle flatpak/repo chesser-${{ github.ref_name }}.flatpak com.github.ChesserAI.Chesser stable
+          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser stable
 
       - name: Upload .flatpak
         uses: actions/upload-artifact@v4
@@ -257,17 +273,26 @@ jobs:
       - name: Install WiX Toolset
         run: |
           choco install wix3 --yes --no-progress
-          # Add WiX to PATH for subsequent steps
-          $wixBin = (Get-ChildItem "$env:ProgramFiles(x86)\WiX Toolset" -Recurse -Filter "candle.exe" | Select-Object -First 1).DirectoryName
-          echo "$wixBin" >> $env:GITHUB_PATH
 
-      - name: Build .msi
+      - name: Find WiX and build .msi
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
 
-          # Create WiX XML (version must be dot-separated digits)
+          # Find candle.exe anywhere under Program Files
+          $wixCandle = Get-ChildItem "C:\Program Files (x86)\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $wixCandle) {
+            $wixCandle = Get-ChildItem "C:\Program Files\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $wixCandle) {
+            Write-Error "WiX Toolset not found after choco install"
+            exit 1
+          }
+          $wixDir = Split-Path $wixCandle -Parent
+          $env:PATH = "$wixDir;$env:PATH"
+
+          # Create WiX XML
           $versionClean = ($version -replace '[^0-9.]', '')
           if ($versionClean -notmatch '^\d+\.\d+\.\d+') {
             $versionClean = "0.0.0"
@@ -298,10 +323,8 @@ jobs:
           $wixXmlPath = "chesser.wxs"
           Set-Content -Path $wixXmlPath -Value $wixXml -Encoding UTF8
 
-          $candleArgs = @("-arch", "x86", "-out", "chesser.wixobj", $wixXmlPath)
-          & candle @candleArgs
-          $lightArgs = @("-out", "chesser-$version.msi", "chesser.wixobj")
-          & light @lightArgs
+          & candle "-arch" "x86" "-out" "chesser.wixobj" $wixXmlPath
+          & light "-out" "chesser-$version.msi" "chesser.wixobj"
 
       - name: Upload .msi
         uses: actions/upload-artifact@v4
