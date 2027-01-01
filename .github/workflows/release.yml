@@ -157,16 +157,16 @@ jobs:
       - name: Build flatpak
         run: |
           echo "::error::Starting flatpak build step"
-          set -o pipefail
-          # Build into local OCI repo
-          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1 | tee flatpak-debug.log
-          BUILD_EXIT=${PIPESTATUS[0]}
+          # Build into local OCI repo - redirect to file directly
+          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json > flatpak-debug.log 2>&1
+          BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
-            echo "::error::flatpak-builder failed"
-            tail -20 flatpak-debug.log
+            echo "::error::flatpak-builder FAILED"
+            cat flatpak-debug.log
             exit 1
           fi
+          echo "flatpak-builder succeeded"
           # List refs in repo
           REFS=$(flatpak --repo=flatpak/repo list --columns=ref 2>&1)
           echo "=== Repo refs ===" | tee -a flatpak-debug.log
@@ -175,12 +175,14 @@ jobs:
           # Try bundle with various ref formats
           for ref in "app/com.github.ChesserAI.Chesser/x86_64/stable" "com.github.ChesserAI.Chesser/x86_64/stable" "app/com.github.ChesserAI.Chesser" "com.github.ChesserAI.Chesser"; do
             echo "=== Trying ref: $ref ===" | tee -a flatpak-debug.log
-            if flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" 2>&1 | tee -a flatpak-debug.log; then
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
+            BUNDLE_EXIT=$?
+            if [ $BUNDLE_EXIT -eq 0 ]; then
               echo "Bundle succeeded with ref: $ref" | tee -a flatpak-debug.log
               ls -la chesser-${{ github.ref_name }}.flatpak
               exit 0
             fi
-            echo "::error::Bundle failed with ref: $ref"
+            echo "::error::Bundle failed with ref: $ref (exit $BUNDLE_EXIT)"
           done
           echo "::error::Flatpak build-bundle failed for all ref formats"
           exit 1
