@@ -156,13 +156,15 @@ jobs:
 
       - name: Build flatpak
         run: |
+          echo "::error::Starting flatpak build step"
+          set -o pipefail
           # Build into local OCI repo
-          BUILD_OUTPUT=$(flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1)
-          BUILD_EXIT=$?
-          echo "$BUILD_OUTPUT" | tee flatpak-debug.log
+          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1 | tee flatpak-debug.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
-            echo "::error::flatpak-builder failed with exit code $BUILD_EXIT"
-            echo "::error::flatpak-builder output: $BUILD_OUTPUT"
+            echo "::error::flatpak-builder failed"
+            tail -20 flatpak-debug.log
             exit 1
           fi
           # List refs in repo
