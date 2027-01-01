@@ -162,12 +162,12 @@ jobs:
             echo "=== Repo refs ==="
             flatpak --repo=flatpak/repo list --columns=ref 2>&1
           } | tee flatpak-debug.log
-          # Bundle with full ref format (app-id/arch/branch)
+          # Bundle with full OSTree ref (app/ prefix required)
           {
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" app/com.github.ChesserAI.Chesser/x86_64/stable
           } 2>&1 | tee -a flatpak-debug.log || {
-            echo "=== FLATPAK BUNDLE ERROR (fallback ref) ===" | tee -a flatpak-debug.log
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1 | tee -a flatpak-debug.log
+            echo "=== FLATPAK BUNDLE ERROR (fallback: no app/ prefix) ===" | tee -a flatpak-debug.log
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1 | tee -a flatpak-debug.log
             echo "=== END FLATPAK ERROR ===" | tee -a flatpak-debug.log
             exit 1
           }
