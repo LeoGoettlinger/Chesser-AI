@@ -22,21 +22,21 @@ jobs:
         with:
           targets: x86_64-unknown-linux-gnu
 
-      - name: Install cargo-deb
-        run: cargo install cargo-deb --locked
-
       - name: Install build deps
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev
 
       - name: Build release
-        run: cargo build --release --locked
+        run: cargo build --release
+
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked
 
       - name: Build .deb
         run: |
           VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
-          cargo deb --release --no-strip --locked --package chesser-cli --deb-version "$VERSION"
+          cargo deb --release --no-strip --package chesser-cli --deb-version "$VERSION"
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
@@ -69,7 +69,7 @@ jobs:
           sudo flatpak install -y flathub org.freedesktop.Sdk//23.08
 
       - name: Build release binary
-        run: cargo build --release --locked
+        run: cargo build --release
 
       - name: Create flatpak manifest
         run: |
@@ -89,12 +89,10 @@ jobs:
           Categories=Game;
           EOF
 
-          # Simple icon (chess knight emoji as fallback)
+          # Create minimal placeholder icon
           python3 -c "
           from pathlib import Path
-          # Write a minimal valid PNG as placeholder icon
           import struct, zlib
-          # 1x1 transparent PNG
           sig = b'\x89PNG\r\n\x1a\n'
           ihdr = struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
           crc = zlib.crc32(b'IHDR' + ihdr) & 0xffffffff
@@ -106,8 +104,6 @@ jobs:
           Path('flatpak/files/share/icons/hicolor/128x128/apps/chesser.png').write_bytes(sig + ihdr_chunk + idat_chunk + iend)
           "
 
-          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
-
           cat > flatpak/chesser.json <<EOF
           {
             "app-id": "com.github.ChesserAI.Chesser",
@@ -116,7 +112,6 @@ jobs:
             "sdk": "org.freedesktop.Sdk",
             "sdk-extensions": [],
             "branch": "stable",
-            "commit": "${{ github.sha }}",
             "finish-args": [
               "--share=network",
               "--share=ipc",
@@ -159,17 +154,15 @@ jobs:
   # ─── macOS: .dmg ───────────────────────────────────────────────────────────
   dmg:
     name: Build .dmg (macOS)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin
 
       - name: Build release
-        run: cargo build --release --locked
+        run: cargo build --release
 
       - name: Create .dmg
         run: |
@@ -201,7 +194,6 @@ jobs:
           </plist>
           EOF
 
-          # Create dmg
           hdiutil create -volname "Chesser-${{ github.ref_name }}" \
             -srcfolder "$APP_DIR" \
             -ov -format UDZO "chesser-${{ github.ref_name }}.dmg"
@@ -227,11 +219,9 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
 
       - name: Build release
-        run: cargo build --release --locked
+        run: cargo build --release
 
       - name: Rename .exe
         run: |
@@ -259,11 +249,9 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
 
       - name: Build release
-        run: cargo build --release --locked
+        run: cargo build --release
 
       - name: Install WiX Toolset
         run: |
@@ -274,7 +262,12 @@ jobs:
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
-          $env:PATH = "$env:ProgramFiles(x86)\WiX Toolset\v3.14.1\bin;$env:PATH"
+
+          # Find WiX bin directory (choco installs to a versioned path)
+          $wixBin = Get-ChildItem "$env:ProgramFiles(x86)\WiX Toolset" -Recurse -Filter "candle.exe" | Select-Object -First 1 -ExpandProperty DirectoryName
+          if ($wixBin) {
+            $env:PATH = "$wixBin;$env:PATH"
+          }
 
           # Create WiX XML (version must be dot-separated digits)
           $versionClean = ($version -replace '[^0-9.]', '')
@@ -307,7 +300,6 @@ jobs:
           $wixXmlPath = "chesser.wxs"
           Set-Content -Path $wixXmlPath -Value $wixXml -Encoding UTF8
 
-          # Build MSI
           $candleArgs = @("-arch", "x86", "-out", "chesser.wixobj", $wixXmlPath)
           & candle @candleArgs
           $lightArgs = @("-out", "chesser-$version.msi", "chesser.wixobj")
