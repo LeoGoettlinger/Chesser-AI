@@ -19,3 +19,14 @@ serde_json.workspace = true
 anyhow.workspace = true
 async-trait = "0.1"
 rand = "0.8"
+
+[package.metadata.deb]
+name = "chesser-ai"
+maintainer = "Chesser-AI Contributors"
+section = "games"
+priority = "optional"
+depends = ["libc6", "libssl3"]
+description = "Chesser-AI — chess AI with rules toggle, bots, LLM integration and AI-vs-AI arena"
+
+[package.metadata.deb.bin]
+chesser = "src/main.rs"
