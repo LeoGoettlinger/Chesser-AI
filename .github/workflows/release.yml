@@ -158,16 +158,27 @@ jobs:
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
           # Debug: list refs in repo
-          echo "=== Repo refs ==="
-          flatpak --repo=flatpak/repo list --columns=ref 2>&1 || true
+          {
+            echo "=== Repo refs ==="
+            flatpak --repo=flatpak/repo list --columns=ref 2>&1
+          } | tee flatpak-debug.log
           # Bundle with full ref format (app-id/arch/branch)
-          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1 || {
-            echo "=== FLATPAK BUNDLE ERROR ==="
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1
-            echo "=== END FLATPAK ERROR ==="
+          {
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable
+          } 2>&1 | tee -a flatpak-debug.log || {
+            echo "=== FLATPAK BUNDLE ERROR (fallback ref) ===" | tee -a flatpak-debug.log
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1 | tee -a flatpak-debug.log
+            echo "=== END FLATPAK ERROR ===" | tee -a flatpak-debug.log
             exit 1
           }
           ls -la chesser-${{ github.ref_name }}.flatpak
+
+      - name: Upload flatpak debug log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-debug-log
+          path: flatpak-debug.log
 
       - name: Upload .flatpak
         uses: actions/upload-artifact@v4
@@ -352,14 +363,21 @@ jobs:
           Write-Host "Candle: $(Get-Command candle -ErrorAction SilentlyContinue)"
           
           Write-Host "=== Running candle ==="
-          & candle "-arch" "x64" "-out" "chesser.wixobj" $wixXmlPath 2>&1
+          & candle "-arch" "x64" "-out" "chesser.wixobj" $wixXmlPath 2>&1 | Tee-Object -FilePath msi-debug.log
           if ($LASTEXITCODE -ne 0) { Write-Error "candle failed with exit code $LASTEXITCODE"; exit 1 }
           
           Write-Host "=== Running light ==="
-          & light "-out" "chesser-$version.msi" "chesser.wixobj" 2>&1
+          & light "-out" "chesser-$version.msi" "chesser.wixobj" 2>&1 | Tee-Object -FilePath msi-debug.log -Append
           if ($LASTEXITCODE -ne 0) { Write-Error "light failed with exit code $LASTEXITCODE"; exit 1 }
           
           Write-Host "MSI built: chesser-$version.msi"
+
+      - name: Upload msi debug log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msi-debug-log
+          path: msi-debug.log
 
       - name: Upload .msi
         uses: actions/upload-artifact@v4
