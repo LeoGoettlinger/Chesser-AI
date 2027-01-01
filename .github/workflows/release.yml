@@ -156,13 +156,13 @@ jobs:
 
       - name: Build flatpak
         run: |
-          set -x
           # Build into local OCI repo
-          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1 | tee flatpak-debug.log
+          BUILD_OUTPUT=$(flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1)
           BUILD_EXIT=$?
+          echo "$BUILD_OUTPUT" | tee flatpak-debug.log
           if [ $BUILD_EXIT -ne 0 ]; then
             echo "::error::flatpak-builder failed with exit code $BUILD_EXIT"
-            echo "::error::flatpak-builder output above"
+            echo "::error::flatpak-builder output: $BUILD_OUTPUT"
             exit 1
           fi
           # List refs in repo
@@ -349,7 +349,7 @@ jobs:
               <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Description="Chesser-AI - Chess AI application" />
               <Media Id="1" Cabinet="chesser.cab" CompressionLevel="high" />
               <Directory Id="TARGETDIR" Name="SourceDir">
-                <Directory Id="ProgramFilesFolder">
+                <Directory Id="ProgramFiles64Folder">
                   <Directory Id="INSTALLFOLDER" Name="Chesser-AI" />
                 </Directory>
               </Directory>
