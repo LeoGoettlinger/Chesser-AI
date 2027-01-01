@@ -160,12 +160,12 @@ jobs:
           echo "::error::Starting flatpak build step"
           # flatpak-builder 1.4.8 requires: flatpak-builder [OPTION…] DIRECTORY MANIFEST
           # Build into system flatpak repo
-          flatpak-builder --force-clean --repo=/var/lib/flatpak flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
+          sudo flatpak-builder --force-clean --repo=/var/lib/flatpak flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
           BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
             echo "::error::flatpak-builder FAILED"
-            echo "::error::Debug log: $(cat flatpak-debug.log)"
+            echo "::error::Debug log: $(cat flatpak-debug.log | tr '\n' '|')"
             exit 1
           fi
           echo "flatpak-builder succeeded"
