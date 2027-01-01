@@ -158,8 +158,8 @@ jobs:
         run: |
           set +e
           echo "::error::Starting flatpak build step"
-          # Build into local OCI repo - redirect to file directly
-          flatpak-builder --force-clean --repo=flatpak/repo flatpak/chesser.json > flatpak-debug.log 2>&1
+          # Build into system flatpak repo (flatpak-builder default)
+          flatpak-builder --force-clean flatpak/chesser.json > flatpak-debug.log 2>&1
           BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
@@ -168,15 +168,15 @@ jobs:
             exit 1
           fi
           echo "flatpak-builder succeeded"
-          # List refs in repo
-          REFS=$(flatpak --repo=flatpak/repo list --columns=ref 2>&1)
+          # List refs in system repo
+          REFS=$(sudo flatpak list --columns=ref 2>&1)
           echo "=== Repo refs ===" | tee -a flatpak-debug.log
           echo "$REFS" | tee -a flatpak-debug.log
           echo "::error::Flatpak repo refs: $REFS"
-          # Try bundle with various ref formats
+          # Try bundle from system repo with various ref formats
           for ref in "app/com.github.ChesserAI.Chesser/x86_64/stable" "com.github.ChesserAI.Chesser/x86_64/stable" "app/com.github.ChesserAI.Chesser" "com.github.ChesserAI.Chesser"; do
             echo "=== Trying ref: $ref ===" | tee -a flatpak-debug.log
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
+            sudo flatpak build-bundle /var/lib/flatpak "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
             BUNDLE_EXIT=$?
             if [ $BUNDLE_EXIT -eq 0 ]; then
               echo "Bundle succeeded with ref: $ref" | tee -a flatpak-debug.log
