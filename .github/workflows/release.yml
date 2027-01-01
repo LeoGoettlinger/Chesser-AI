@@ -278,14 +278,17 @@ jobs:
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
 
-          # Create WiX XML
+          # Create WiX XML (version must be dot-separated digits)
+          $versionClean = ($version -replace '[^0-9.]', '')
+          if ($versionClean -notmatch '^\d+\.\d+\.\d+') {
+            $versionClean = "0.0.0"
+          }
+
           $wixXml = @"
           <?xml version="1.0" encoding="UTF-8"?>
           <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-            <Product Id="*" Name="Chesser-AI" Language="1033" Version="${version}" Manufacturer="Chesser-AI Contributors">
+            <Product Id="*" Name="Chesser-AI" Language="1033" Version="${versionClean}" Manufacturer="Chesser-AI Contributors">
               <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Description="Chesser-AI - Chess AI application" />
-              <MajorVersion>$(Split-Path $version -Parent)</MajorVersion>
-              <MinorVersion>$(Split-Path $version -Leaf)</MinorVersion>
               <Directory Id="TARGETDIR" Name="SourceDir">
                 <Directory Id="ProgramFilesFolder">
                   <Directory Id="INSTALLFOLDER" Name="Chesser-AI" />
@@ -309,7 +312,7 @@ jobs:
           # Build MSI
           $candleArgs = @("-arch", "x86", "-out", "chesser.wixobj", $wixXmlPath)
           & candle @candleArgs
-          $lightArgs = @("-ext", "WixUIExtension", "-out", "chesser-$version.msi", "chesser.wixobj")
+          $lightArgs = @("-out", "chesser-$version.msi", "chesser.wixobj")
           & light @lightArgs
 
       - name: Upload .msi
