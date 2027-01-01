@@ -215,7 +215,7 @@ jobs:
   # ─── macOS: .dmg ───────────────────────────────────────────────────────────
   dmg:
     name: Build .dmg (macOS)
-    runs-on: macos-latest
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
