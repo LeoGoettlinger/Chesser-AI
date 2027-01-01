@@ -29,22 +29,35 @@ jobs:
         run: cargo build --release
 
       - name: Build .deb
-        uses: crazy-max/gh-create-deb@v2
-        with:
-          name: chesser-ai
-          version: ${{ github.ref_name }}
-          arch: amd64
-          dist: focal
-          maintainer: Chesser-AI Contributors
-          section: games
-          priority: optional
-          description: "Chesser-AI — Chess AI with rules toggle, bots, LLM integration and AI-vs-AI arena"
-          depends: "libc6, libssl3"
-          bin: |
-            /bin/bash
-            .
-          files: |
-            target/release/chesser
+        run: |
+          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
+          ARCH=amd64
+          PKG_DIR="chesser-ai_${VERSION}_${ARCH}"
+
+          mkdir -p "$PKG_DIR/usr/bin"
+          mkdir -p "$PKG_DIR/DEBIAN"
+          cp target/release/chesser "$PKG_DIR/usr/bin/chesser"
+
+          # Calculate installed size in KB
+          INSTALLED_SIZE=$(du -sk "$PKG_DIR/usr/bin/chesser" | cut -f1)
+
+          cat > "$PKG_DIR/DEBIAN/control" <<EOF
+          Package: chesser-ai
+          Version: ${VERSION}
+          Section: games
+          Priority: optional
+          Architecture: ${ARCH}
+          Maintainer: Chesser-AI Contributors
+          Installed-Size: ${INSTALLED_SIZE}
+          Depends: libc6, libssl3
+          Description: Chesser-AI — Chess AI with rules toggle, bots, LLM integration
+           Chesser-AI is a complete chess AI application in Rust with a rules toggle,
+           bot players, LLM integration, and AI-vs-AI arena mode with telemetry.
+          EOF
+
+          chmod 755 "$PKG_DIR/usr/bin/chesser"
+
+          dpkg-deb --build --root-owner-group "$PKG_DIR" "chesser-${VERSION}-${ARCH}.deb"
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
@@ -145,6 +158,7 @@ jobs:
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
           flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser stable
+          ls -la chesser-${{ github.ref_name }}.flatpak
 
       - name: Upload .flatpak
         uses: actions/upload-artifact@v4
@@ -266,13 +280,13 @@ jobs:
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
 
-          # Download WiX 3.14.1 directly
-          $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/v3.14.1/wix3.zip"
-          Invoke-WebRequest -Uri $wixUrl -OutFile wix3.zip
-          Expand-Archive -Path wix3.zip -DestinationPath wix3
+          # Download WiX 3.14.1 binaries
+          $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
+          Invoke-WebRequest -Uri $wixUrl -OutFile wix314-binaries.zip
+          Expand-Archive -Path wix314-binaries.zip -DestinationPath wix314
 
           # Find candle.exe
-          $candlePath = (Get-ChildItem "wix3" -Recurse -Filter "candle.exe" | Select-Object -First 1).FullName
+          $candlePath = (Get-ChildItem "wix314" -Recurse -Filter "candle.exe" | Select-Object -First 1).FullName
           $wixDir = Split-Path $candlePath -Parent
           $env:PATH = "$wixDir;$env:PATH"
 
