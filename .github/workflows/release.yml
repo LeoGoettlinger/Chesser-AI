@@ -139,14 +139,18 @@ jobs:
               "--socket=wayland",
               "--talk-name=org.freedesktop.Notifications"
             ],
-            "modules": [],
-            "build-options": {
-              "append-files": [
-                "flatpak/files/bin/chesser",
-                "flatpak/files/share/application/chesser.desktop",
-                "flatpak/files/share/icons/hicolor/128x128/apps/chesser.png"
-              ]
-            },
+            "modules": [
+              {
+                "name": "chesser",
+                "build-system": "simple-build-system",
+                "build-commands": [
+                  "install -Dm755 files/bin/chesser /app/bin/chesser",
+                  "install -Dm644 files/share/application/chesser.desktop /app/share/application/chesser.desktop",
+                  "install -Dm644 files/share/icons/hicolor/128x128/apps/chesser.png /app/share/icons/hicolor/128x128/apps/chesser.png"
+                ],
+                "source": "file://$(pwd)/flatpak/files"
+              }
+            ],
             "cleanup": [
               "/include",
               "/lib/pkgconfig"
@@ -159,8 +163,8 @@ jobs:
           set +e
           echo "::error::Starting flatpak build step"
           # flatpak-builder 1.4.8 requires: flatpak-builder [OPTION…] DIRECTORY MANIFEST
-          # Build into system flatpak repo
-          sudo flatpak-builder --force-clean --repo=/var/lib/flatpak flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
+          # Build into a local flatpak repo (fresh directory, will be created)
+          sudo flatpak-builder --force-clean --repo=flatpak/repo flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
           BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
@@ -169,15 +173,15 @@ jobs:
             exit 1
           fi
           echo "flatpak-builder succeeded"
-          # List refs in system repo
-          REFS=$(sudo flatpak list --columns=ref 2>&1)
+          # List refs in local repo
+          REFS=$(sudo flatpak list --repo=flatpak/repo --columns=ref 2>&1)
           echo "=== Repo refs ===" | tee -a flatpak-debug.log
           echo "$REFS" | tee -a flatpak-debug.log
           echo "::error::Flatpak repo refs: $REFS"
-          # Try bundle from system repo with various ref formats
+          # Try bundle from local repo with various ref formats
           for ref in "app/com.github.ChesserAI.Chesser/x86_64/stable" "com.github.ChesserAI.Chesser/x86_64/stable" "app/com.github.ChesserAI.Chesser" "com.github.ChesserAI.Chesser"; do
             echo "=== Trying ref: $ref ===" | tee -a flatpak-debug.log
-            sudo flatpak build-bundle /var/lib/flatpak "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
+            sudo flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
             BUNDLE_EXIT=$?
             if [ $BUNDLE_EXIT -eq 0 ]; then
               echo "Bundle succeeded with ref: $ref" | tee -a flatpak-debug.log
