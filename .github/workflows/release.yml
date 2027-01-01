@@ -160,10 +160,10 @@ jobs:
           # Debug: list refs in repo
           echo "=== Repo refs ==="
           flatpak --repo=flatpak/repo list --columns=ref 2>&1 || true
-          # Bundle
-          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1 || {
-            echo "=== FLATPAK BUNDLE ERROR with app-id ==="
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1
+          # Bundle with full ref format (app-id/arch/branch)
+          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1 || {
+            echo "=== FLATPAK BUNDLE ERROR ==="
+            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser 2>&1
             echo "=== END FLATPAK ERROR ==="
             exit 1
           }
@@ -344,13 +344,15 @@ jobs:
           "@
 
           $wixXmlPath = "chesser.wxs"
-          Set-Content -Path $wixXmlPath -Value $wixXml -Encoding UTF8
+          # Write without BOM to avoid WiX XML parsing errors
+          $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+          [System.IO.File]::WriteAllText($wixXmlPath, $wixXml, $utf8NoBom)
 
           Write-Host "WiX dir: $wixDir"
           Write-Host "Candle: $(Get-Command candle -ErrorAction SilentlyContinue)"
           
           Write-Host "=== Running candle ==="
-          & candle "-arch" "x86" "-out" "chesser.wixobj" $wixXmlPath 2>&1
+          & candle "-arch" "x64" "-out" "chesser.wixobj" $wixXmlPath 2>&1
           if ($LASTEXITCODE -ne 0) { Write-Error "candle failed with exit code $LASTEXITCODE"; exit 1 }
           
           Write-Host "=== Running light ==="
