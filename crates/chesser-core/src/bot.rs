@@ -125,7 +125,6 @@ fn piece_value(role: Role) -> i32 {
         Role::Bishop => 330,
         Role::Knight => 320,
         Role::Pawn => 100,
-        _ => 0,
     }
 }
 
@@ -274,17 +273,18 @@ impl UciEngine {
             send(&mut writer, "go").await?;
         }
 
-        let mut best_move = String::new();
+        let mut best_move: Option<String> = None;
         loop {
             line.clear();
             reader.read_line(&mut line).await.unwrap_or(0);
             let trimmed = line.trim();
             if trimmed.starts_with("bestmove") {
-                best_move = trimmed.split_whitespace().nth(1).unwrap_or("").to_string();
+                best_move = Some(trimmed.split_whitespace().nth(1).unwrap_or("").to_string());
                 break;
             }
         }
 
+        let best_move = best_move.unwrap_or_default();
         if best_move.is_empty() || best_move == "(none)" {
             return Err(BotError::Engine("no move from engine".to_string()));
         }
@@ -507,7 +507,7 @@ mod tests {
 
     #[test]
     fn test_move_to_uci() {
-        use shakmaty::{CastlingMode, Position};
+        use shakmaty::Position;
         use shakmaty::uci::UciMove;
         let game = Game::new();
         let moves = game.position().legal_moves();

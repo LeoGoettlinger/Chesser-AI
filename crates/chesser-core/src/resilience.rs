@@ -132,7 +132,7 @@ impl ResilientClient {
                     if attempt == self.config.max_retries {
                         // Try model fallback.
                         if self.config.enable_fallback {
-                            if let Some(new_model) = self.try_fallback() {
+                            if let Some(_new_model) = self.try_fallback() {
                                 self.stats.fallback_switches += 1;
                                 // Retry immediately with the new model.
                                 let result = self.provider.request_move(req).await;

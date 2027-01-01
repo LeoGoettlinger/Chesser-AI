@@ -561,7 +561,6 @@ impl ChessPlayer for LlmPlayPlayer {
 // Re-import for the impl block.
 use chesser_core::bot::ChessPlayer;
 use chesser_core::rules::Game;
-use chesser_core::llm::LlmProvider as _;
 use chesser_core::resilience::ResilientClient;
 
 // ---------------------------------------------------------------------------
