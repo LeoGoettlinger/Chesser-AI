@@ -88,6 +88,40 @@ Der Regel-Toggle funktioniert auf drei Ebenen:
 2. **KI vs KI (Arena)** — Jede Seite hat einen eigenen Regel-Modus via `--white-rules` / `--black-rules`. Während einer Partie wird vor jedem Zug der entsprechende Modus aktiviert.
 3. **Bots** — Alle Bots nutzen `game.legal_moves()`, das den aktuellen `RulesMode` respektiert. Im Frei-Modus gibt es alle möglichen From→To-Züge zurück.
 
+## CI & Release
+
+GitHub Actions build automatisch alle Platformen und Package-Formate:
+
+### CI (jeder Push / PR)
+
+| Job | Plattform | gemacht |
+|-----|-----------|---------|
+| `build-linux` | Ubuntu | check, test, release build |
+| `build-macos` | macOS 14 | check, test |
+| `build-windows` | Windows | check, test, release build |
+| `clippy` | Ubuntu | clippy + fmt check |
+
+### Release (Tag `v*`)
+
+Beim Push eines Tags `v*` (z.B. `v0.1.0`) werden 5 parallele Jobs ausgeführt:
+
+| Job | Output |
+|-----|--------|
+| `.deb` | Debian-Package (`cargo-deb`) |
+| `.flatpak` | Flatpak-Bundle |
+| `.dmg` | macOS Disk-Image |
+| `.exe` | Windows-Binary |
+| `.msi` | Windows Installer (WiX) |
+
+Alle Package-Formate werden automatisch an das GitHub Release angehängt.
+
+**Release auslösen:**
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## Lizenz
 
 GPL-3.0
