@@ -157,7 +157,7 @@ jobs:
       - name: Build flatpak
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
-          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser stable
+          flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser
           ls -la chesser-${{ github.ref_name }}.flatpak
 
       - name: Upload .flatpak
@@ -280,9 +280,12 @@ jobs:
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
 
+          # Ensure TLS 1.2 for downloads
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
           # Download WiX 3.14.1 binaries
           $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
-          Invoke-WebRequest -Uri $wixUrl -OutFile wix314-binaries.zip
+          Invoke-WebRequest -Uri $wixUrl -OutFile wix314-binaries.zip -UseBasicParsing
           Expand-Archive -Path wix314-binaries.zip -DestinationPath wix314
 
           # Find candle.exe
@@ -321,8 +324,16 @@ jobs:
           $wixXmlPath = "chesser.wxs"
           Set-Content -Path $wixXmlPath -Value $wixXml -Encoding UTF8
 
+          Write-Host "WiX dir: $wixDir"
+          Write-Host "Candle: $(Get-Command candle -ErrorAction SilentlyContinue)"
+          
           & candle "-arch" "x86" "-out" "chesser.wixobj" $wixXmlPath
+          if ($LASTEXITCODE -ne 0) { Write-Error "candle failed with exit code $LASTEXITCODE"; exit 1 }
+          
           & light "-out" "chesser-$version.msi" "chesser.wixobj"
+          if ($LASTEXITCODE -ne 0) { Write-Error "light failed with exit code $LASTEXITCODE"; exit 1 }
+          
+          Write-Host "MSI built: chesser-$version.msi"
 
       - name: Upload .msi
         uses: actions/upload-artifact@v4
