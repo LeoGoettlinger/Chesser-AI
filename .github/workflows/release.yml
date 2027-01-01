@@ -158,13 +158,20 @@ jobs:
         run: |
           set +e
           VER=$(flatpak-builder --version 2>&1)
-          echo "::error::flatpak-builder version: $VER"
-          HELP=$(flatpak-builder --help 2>&1 | head -30)
-          echo "::error::flatpak-builder help: $HELP"
+          echo "::error::VERSION=$VER"
+          HELP=$(flatpak-builder --help 2>&1 | tr '\n' '|')
+          echo "::error::HELP=$HELP"
           LS=$(ls -la flatpak/chesser.json 2>&1)
-          echo "::error::Manifest exists: $LS"
-          CAT=$(cat flatpak/chesser.json 2>&1)
-          echo "::error::Manifest content: $CAT"
+          echo "::error::LS=$LS"
+          # Try invocation without --force-clean
+          OUT1=$(flatpak-builder flatpak/chesser.json 2>&1 | tr '\n' '|')
+          echo "::error::TRY1(no-forceclean) exit=$? OUT=$OUT1"
+          # Try with --force-clean after manifest
+          OUT2=$(flatpak-builder flatpak/chesser.json --force-clean 2>&1 | tr '\n' '|')
+          echo "::error::TRY2(manifest-first) exit=$? OUT=$OUT2"
+          # Try with --force-clean before manifest
+          OUT3=$(flatpak-builder --force-clean flatpak/chesser.json 2>&1 | tr '\n' '|')
+          echo "::error::TRY3(flags-first) exit=$? OUT=$OUT3"
 
       - name: Build flatpak
         run: |
