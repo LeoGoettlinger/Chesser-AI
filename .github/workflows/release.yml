@@ -156,19 +156,18 @@ jobs:
 
       - name: Build flatpak
         run: |
-          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
-          # Debug: list refs in repo
+          # Build into system flatpak repo (needs sudo - repo already set up with flathub)
+          sudo flatpak-builder --force-clean flatpak/chesser.json
+          # Debug: list installed refs
           {
-            echo "=== Repo refs ==="
-            flatpak --repo=flatpak/repo list --columns=ref 2>&1
+            echo "=== Installed refs ==="
+            sudo flatpak list --columns=ref 2>&1
           } | tee flatpak-debug.log
-          # Bundle with full OSTree ref (app/ prefix required)
+          # Bundle from system repo
           {
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" app/com.github.ChesserAI.Chesser/x86_64/stable
+            sudo flatpak build-bundle /var/lib/flatpak "chesser-${{ github.ref_name }}.flatpak" app/com.github.ChesserAI.Chesser/x86_64/stable
           } 2>&1 | tee -a flatpak-debug.log || {
-            echo "=== FLATPAK BUNDLE ERROR (fallback: no app/ prefix) ===" | tee -a flatpak-debug.log
-            flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser/x86_64/stable 2>&1 | tee -a flatpak-debug.log
-            echo "=== END FLATPAK ERROR ===" | tee -a flatpak-debug.log
+            echo "=== FLATPAK BUNDLE ERROR ===" | tee -a flatpak-debug.log
             exit 1
           }
           ls -la chesser-${{ github.ref_name }}.flatpak
@@ -343,8 +342,8 @@ jobs:
                 </Directory>
               </Directory>
               <ComponentGroup Id="ProductComponents">
-                <Component Id="chesser.exe" Directory="INSTALLFOLDER">
-                  <File Id="chesser.exe" Source="$exePath" KeyPath="yes" />
+                <Component Id="ChesserComponent" Directory="INSTALLFOLDER">
+                  <File Id="ChesserExe" Source="$exePath" KeyPath="yes" />
                 </Component>
               </ComponentGroup>
               <Feature Id="MainFeature" Title="Chesser-AI" Level="1">
