@@ -157,6 +157,9 @@ jobs:
       - name: Build flatpak
         run: |
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
+          # Install from local repo to make app available for bundling
+          flatpak remote-add --if-not-exists local flatpak/repo --no-gpg-verify || true
+          flatpak install --noninteractive local com.github.ChesserAI.Chesser || true
           flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" com.github.ChesserAI.Chesser
           ls -la chesser-${{ github.ref_name }}.flatpak
 
@@ -288,8 +291,15 @@ jobs:
           Invoke-WebRequest -Uri $wixUrl -OutFile wix314-binaries.zip -UseBasicParsing
           Expand-Archive -Path wix314-binaries.zip -DestinationPath wix314
 
-          # Find candle.exe
-          $candlePath = (Get-ChildItem "wix314" -Recurse -Filter "candle.exe" | Select-Object -First 1).FullName
+          # Find candle.exe - search both wix314 dir and Program Files
+          $candlePath = (Get-ChildItem "wix314" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          if (-not $candlePath) {
+            $candlePath = (Get-ChildItem "C:\Program Files (x86)\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          }
+          if (-not $candlePath) {
+            Write-Error "WiX Toolset not found"
+            exit 1
+          }
           $wixDir = Split-Path $candlePath -Parent
           $env:PATH = "$wixDir;$env:PATH"
 
