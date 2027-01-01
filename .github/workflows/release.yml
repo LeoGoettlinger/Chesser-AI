@@ -156,6 +156,7 @@ jobs:
 
       - name: Build flatpak
         run: |
+          set +e
           echo "::error::Starting flatpak build step"
           # Build into local OCI repo - redirect to file directly
           flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json > flatpak-debug.log 2>&1
