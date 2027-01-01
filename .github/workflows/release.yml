@@ -35,8 +35,8 @@ jobs:
 
       - name: Build .deb
         run: |
-          cargo deb --release --no-strip --locked \
-            --deb-version "$(echo ${{ github.ref_name }} | sed 's/^v//')"
+          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
+          cargo deb --release --no-strip --locked --package chesser-cli --deb-version "$VERSION"
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
@@ -65,6 +65,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y flathub org.freedesktop.Platform//23.08
+          sudo flatpak install -y flathub org.freedesktop.Sdk//23.08
 
       - name: Build release binary
         run: cargo build --release --locked
@@ -265,18 +267,14 @@ jobs:
 
       - name: Install WiX Toolset
         run: |
-          $wixVersion = "3.14.1"
-          $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/v${wixVersion}/wix3.zip"
-          Invoke-WebRequest -Uri $wixUrl -OutFile wix3.zip
-          Expand-Archive -Path wix3.zip -DestinationPath wix3
-          $env:PATH = "$PWD\wix3\bin;$env:PATH"
-          wix --version
+          choco install wix3 --yes --no-progress
 
       - name: Build .msi
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
+          $env:PATH = "$env:ProgramFiles(x86)\WiX Toolset\v3.14.1\bin;$env:PATH"
 
           # Create WiX XML (version must be dot-separated digits)
           $versionClean = ($version -replace '[^0-9.]', '')
