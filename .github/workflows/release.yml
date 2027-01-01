@@ -154,6 +154,18 @@ jobs:
           }
           EOF
 
+      - name: Debug flatpak-builder
+        run: |
+          set +e
+          echo "::error::flatpak-builder version:"
+          flatpak-builder --version 2>&1 | tee flatpak-debug.log
+          echo "::error::flatpak-builder help:"
+          flatpak-builder --help 2>&1 | head -30 | tee -a flatpak-debug.log
+          echo "::error::Manifest exists:"
+          ls -la flatpak/chesser.json 2>&1 | tee -a flatpak-debug.log
+          echo "::error::Manifest content:"
+          cat flatpak/chesser.json 2>&1 | tee -a flatpak-debug.log
+
       - name: Build flatpak
         run: |
           set +e
