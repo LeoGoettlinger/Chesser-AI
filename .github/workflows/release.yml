@@ -157,14 +157,14 @@ jobs:
       - name: Debug flatpak-builder
         run: |
           set +e
-          echo "::error::flatpak-builder version:"
-          flatpak-builder --version 2>&1 | tee flatpak-debug.log
-          echo "::error::flatpak-builder help:"
-          flatpak-builder --help 2>&1 | head -30 | tee -a flatpak-debug.log
-          echo "::error::Manifest exists:"
-          ls -la flatpak/chesser.json 2>&1 | tee -a flatpak-debug.log
-          echo "::error::Manifest content:"
-          cat flatpak/chesser.json 2>&1 | tee -a flatpak-debug.log
+          VER=$(flatpak-builder --version 2>&1)
+          echo "::error::flatpak-builder version: $VER"
+          HELP=$(flatpak-builder --help 2>&1 | head -30)
+          echo "::error::flatpak-builder help: $HELP"
+          LS=$(ls -la flatpak/chesser.json 2>&1)
+          echo "::error::Manifest exists: $LS"
+          CAT=$(cat flatpak/chesser.json 2>&1)
+          echo "::error::Manifest content: $CAT"
 
       - name: Build flatpak
         run: |
