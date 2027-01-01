@@ -154,31 +154,13 @@ jobs:
           }
           EOF
 
-      - name: Debug flatpak-builder
-        run: |
-          set +e
-          VER=$(flatpak-builder --version 2>&1)
-          echo "::error::VERSION=$VER"
-          HELP=$(flatpak-builder --help 2>&1 | tr '\n' '|')
-          echo "::error::HELP=$HELP"
-          LS=$(ls -la flatpak/chesser.json 2>&1)
-          echo "::error::LS=$LS"
-          # Try invocation without --force-clean
-          OUT1=$(flatpak-builder flatpak/chesser.json 2>&1 | tr '\n' '|')
-          echo "::error::TRY1(no-forceclean) exit=$? OUT=$OUT1"
-          # Try with --force-clean after manifest
-          OUT2=$(flatpak-builder flatpak/chesser.json --force-clean 2>&1 | tr '\n' '|')
-          echo "::error::TRY2(manifest-first) exit=$? OUT=$OUT2"
-          # Try with --force-clean before manifest
-          OUT3=$(flatpak-builder --force-clean flatpak/chesser.json 2>&1 | tr '\n' '|')
-          echo "::error::TRY3(flags-first) exit=$? OUT=$OUT3"
-
       - name: Build flatpak
         run: |
           set +e
           echo "::error::Starting flatpak build step"
-          # Build into system flatpak repo (flatpak-builder default)
-          flatpak-builder flatpak/chesser.json --force-clean > flatpak-debug.log 2>&1
+          # flatpak-builder 1.4.8 requires: flatpak-builder [OPTION…] DIRECTORY MANIFEST
+          # Build into system flatpak repo
+          flatpak-builder --force-clean --repo=/var/lib/flatpak flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
           BUILD_EXIT=$?
           echo "::error::flatpak-builder exit code: $BUILD_EXIT"
           if [ $BUILD_EXIT -ne 0 ]; then
