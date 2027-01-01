@@ -1,0 +1,21 @@
+[package]
+name = "chesser-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Chesser-AI command line: play against bots/LLMs and run KI-vs-KI arenas"
+
+[[bin]]
+name = "chesser"
+path = "src/main.rs"
+
+[dependencies]
+chesser-core = { path = "../chesser-core" }
+shakmaty.workspace = true
+clap.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+async-trait = "0.1"
+rand = "0.8"

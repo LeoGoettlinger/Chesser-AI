@@ -1,0 +1,20 @@
+{
+  "shakmaty": {"req": "=0.30.0", "features": [], "default-features": true},
+  "reqwest": {"req": "0.12", "features": ["json", "rustls-tls"], "default-features": false},
+  "tokio": {"req": "1", "features": ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "fs", "process"], "default-features": true},
+  "serde": {"req": "1", "features": ["derive"], "default-features": true},
+  "serde_json": {"req": "1", "features": [], "default-features": true},
+  "thiserror": {"req": "1", "features": [], "default-features": true},
+  "anyhow": {"req": "1", "features": [], "default-features": true},
+  "async-trait": {"req": "0.1", "features": [], "default-features": true},
+  "clap": {"req": "4", "features": ["derive"], "default-features": true},
+  "rand": {"req": "0.8", "features": [], "default-features": true},
+  "mio": {"req": "1", "features": ["os-poll", "os-ext", "net"], "default-features": false},
+  "tokio-macros": {"req": "2", "features": [], "default-features": true},
+  "getrandom": {"req": "0.2", "features": [], "default-features": true},
+  "cfg-if": {"req": "1", "features": [], "default-features": true},
+  "utf8parse": {"req": "0.2", "features": [], "default-features": true},
+  "ring": {"req": "0.17", "features": [], "default-features": true},
+  "find-msvc-tools": {"req": "0.1", "features": [], "default-features": true},
+  "socket2": {"req": "0.5", "features": ["all"], "default-features": false}
+}
