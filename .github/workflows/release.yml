@@ -28,32 +28,23 @@ jobs:
       - name: Build release
         run: cargo build --release
 
-      - name: Build .deb manually
-        run: |
-          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
-          ARCH=amd64
-          PKG_DIR="chesser-${VERSION}-${ARCH}"
-
-          mkdir -p "$PKG_DIR/usr/bin"
-          mkdir -p "$PKG_DIR/DEBIAN"
-          cp target/release/chesser "$PKG_DIR/usr/bin/chesser"
-
-          cat > "$PKG_DIR/DEBIAN/control" <<EOF
-          Package: chesser-ai
-          Version: ${VERSION}
-          Section: games
-          Priority: optional
-          Architecture: ${ARCH}
-          Maintainer: Chesser-AI Contributors
-          Depends: libc6, libssl3
-          Description: Chesser-AI — Chess AI with rules toggle, bots, LLM integration and AI-vs-AI arena
-           Chesser-AI is a complete chess AI application in Rust with a rules toggle,
-          bot players, LLM integration, and AI-vs-AI arena mode with telemetry.
-          EOF
-
-          chmod 755 "$PKG_DIR/usr/bin/chesser"
-
-          dpkg-deb --build --root-owner-group "chesser-${VERSION}-${ARCH}" "chesser-${VERSION}-${ARCH}.deb"
+      - name: Build .deb
+        uses: crazy-max/gh-create-deb@v2
+        with:
+          name: chesser-ai
+          version: ${{ github.ref_name }}
+          arch: amd64
+          dist: focal
+          maintainer: Chesser-AI Contributors
+          section: games
+          priority: optional
+          description: "Chesser-AI — Chess AI with rules toggle, bots, LLM integration and AI-vs-AI arena"
+          depends: "libc6, libssl3"
+          bin: |
+            /bin/bash
+            .
+          files: |
+            target/release/chesser
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
@@ -106,7 +97,6 @@ jobs:
           Categories=Game;
           EOF
 
-          # Create minimal placeholder icon
           python3 -c "
           from pathlib import Path
           import struct, zlib
@@ -270,26 +260,20 @@ jobs:
       - name: Build release
         run: cargo build --release
 
-      - name: Install WiX Toolset
-        run: |
-          choco install wix3 --yes --no-progress
-
-      - name: Find WiX and build .msi
+      - name: Build .msi with WiX
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
           $exePath = (Resolve-Path "target\release\chesser.exe").Path
 
-          # Find candle.exe anywhere under Program Files
-          $wixCandle = Get-ChildItem "C:\Program Files (x86)\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $wixCandle) {
-            $wixCandle = Get-ChildItem "C:\Program Files\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-          }
-          if (-not $wixCandle) {
-            Write-Error "WiX Toolset not found after choco install"
-            exit 1
-          }
-          $wixDir = Split-Path $wixCandle -Parent
+          # Download WiX 3.14.1 directly
+          $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/v3.14.1/wix3.zip"
+          Invoke-WebRequest -Uri $wixUrl -OutFile wix3.zip
+          Expand-Archive -Path wix3.zip -DestinationPath wix3
+
+          # Find candle.exe
+          $candlePath = (Get-ChildItem "wix3" -Recurse -Filter "candle.exe" | Select-Object -First 1).FullName
+          $wixDir = Split-Path $candlePath -Parent
           $env:PATH = "$wixDir;$env:PATH"
 
           # Create WiX XML
