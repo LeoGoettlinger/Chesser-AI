@@ -156,21 +156,29 @@ jobs:
 
       - name: Build flatpak
         run: |
+          set -x
           # Build into local OCI repo
-          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json
+          flatpak-builder --force-clean --repo=flatpak/repo --installed-dir=flatpak/installed flatpak/chesser.json 2>&1 | tee flatpak-debug.log
+          BUILD_EXIT=$?
+          if [ $BUILD_EXIT -ne 0 ]; then
+            echo "::error::flatpak-builder failed with exit code $BUILD_EXIT"
+            echo "::error::flatpak-builder output above"
+            exit 1
+          fi
           # List refs in repo
           REFS=$(flatpak --repo=flatpak/repo list --columns=ref 2>&1)
-          echo "=== Repo refs ==="
-          echo "$REFS"
+          echo "=== Repo refs ===" | tee -a flatpak-debug.log
+          echo "$REFS" | tee -a flatpak-debug.log
           echo "::error::Flatpak repo refs: $REFS"
           # Try bundle with various ref formats
           for ref in "app/com.github.ChesserAI.Chesser/x86_64/stable" "com.github.ChesserAI.Chesser/x86_64/stable" "app/com.github.ChesserAI.Chesser" "com.github.ChesserAI.Chesser"; do
-            echo "=== Trying ref: $ref ==="
-            if flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" 2>&1; then
-              echo "Bundle succeeded with ref: $ref"
+            echo "=== Trying ref: $ref ===" | tee -a flatpak-debug.log
+            if flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" 2>&1 | tee -a flatpak-debug.log; then
+              echo "Bundle succeeded with ref: $ref" | tee -a flatpak-debug.log
               ls -la chesser-${{ github.ref_name }}.flatpak
               exit 0
             fi
+            echo "::error::Bundle failed with ref: $ref"
           done
           echo "::error::Flatpak build-bundle failed for all ref formats"
           exit 1
@@ -339,6 +347,7 @@ jobs:
           <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
             <Product Id="*" Name="Chesser-AI" Language="1033" Version="${versionClean}" Manufacturer="Chesser-AI Contributors">
               <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Description="Chesser-AI - Chess AI application" />
+              <Media Id="1" Cabinet="chesser.cab" CompressionLevel="high" />
               <Directory Id="TARGETDIR" Name="SourceDir">
                 <Directory Id="ProgramFilesFolder">
                   <Directory Id="INSTALLFOLDER" Name="Chesser-AI" />
