@@ -191,7 +191,8 @@ impl Game {
         }
 
         let move_list = self.position.legal_moves();
-        let um = UciMove::from_str(uci).map_err(|e| RulesError::InvalidMove(format!("bad UCI: {e}")))?;
+        let um =
+            UciMove::from_str(uci).map_err(|e| RulesError::InvalidMove(format!("bad UCI: {e}")))?;
         let mv = um
             .to_move(&self.position)
             .map_err(|_| RulesError::InvalidMove(format!("not legal: {uci}")))?;
@@ -288,7 +289,9 @@ impl Game {
             self.fifty_move_counter = self.fifty_move_counter.saturating_add(1);
         }
 
-        let hash = self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal);
+        let hash = self
+            .position
+            .zobrist_hash::<Zobrist64>(EnPassantMode::Legal);
         self.repetition_hashes.push(hash);
 
         let fen = Fen::from_position(&self.position, EnPassantMode::Legal);
@@ -327,7 +330,9 @@ impl Game {
             self.fifty_move_counter = self.fifty_move_counter.saturating_add(1);
         }
 
-        let hash = self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal);
+        let hash = self
+            .position
+            .zobrist_hash::<Zobrist64>(EnPassantMode::Legal);
         self.repetition_hashes.push(hash);
 
         let fen = Fen::from_position(&self.position, EnPassantMode::Legal);
@@ -354,10 +359,7 @@ impl Game {
         for mv in &self.move_history {
             let san = San::from_move(&temp.position, *mv);
             moves.push(san.to_string());
-            temp.position = temp
-                .position
-                .play(*mv)
-                .expect("move was already validated");
+            temp.position = temp.position.play(*mv).expect("move was already validated");
         }
         moves
     }
@@ -504,7 +506,11 @@ impl Game {
         }
         match self.state() {
             GameState::Finished { winner } => {
-                let result = if winner == PlayerColor::White { "1-0" } else { "0-1" };
+                let result = if winner == PlayerColor::White {
+                    "1-0"
+                } else {
+                    "0-1"
+                };
                 pgn.push_str(result);
             }
             GameState::Draw => pgn.push_str("1/2-1/2"),
@@ -566,8 +572,8 @@ pub enum RulesError {
 }
 
 // Re-export for convenience.
-pub use shakmaty::{CastlingMode as ChessCastlingMode, Move as ChessMove};
 pub use shakmaty::fen::Fen as ChessFen;
+pub use shakmaty::{CastlingMode as ChessCastlingMode, Move as ChessMove};
 
 
 #[cfg(test)]
@@ -735,9 +741,8 @@ mod tests {
 
     #[test]
     fn test_from_fen_standard_start() {
-        let game = Game::from_fen(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-        ).unwrap();
+        let game =
+            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
         assert_eq!(game.turn(), PlayerColor::White);
         assert_eq!(game.legal_moves().len(), 20);
     }
@@ -826,13 +831,13 @@ mod tests {
     fn test_checkmate_detection() {
         // Scholar's mate: 1.e4 e5 2.Bc4 Nf6 3.Qh5 Nc6 4.Qxf7#
         let mut game = Game::new();
-        game.make_move("e2e4").unwrap();   // 1. e4
-        game.make_move("e7e5").unwrap();   // e5
-        game.make_move("f1c4").unwrap();   // 2. Bc4
-        game.make_move("g8f6").unwrap();   // Nf6
-        game.make_move("d1h5").unwrap();   // 3. Qh5
-        game.make_move("b8c6").unwrap();   // Nc6
-        game.make_move("h5f7").unwrap();   // 4. Qxf7#
+        game.make_move("e2e4").unwrap(); // 1. e4
+        game.make_move("e7e5").unwrap(); // e5
+        game.make_move("f1c4").unwrap(); // 2. Bc4
+        game.make_move("g8f6").unwrap(); // Nf6
+        game.make_move("d1h5").unwrap(); // 3. Qh5
+        game.make_move("b8c6").unwrap(); // Nc6
+        game.make_move("h5f7").unwrap(); // 4. Qxf7#
         assert!(game.is_checkmate());
         assert!(game.is_game_over());
         assert_eq!(game.state(), GameState::Finished { winner: PlayerColor::White });
