@@ -1,0 +1,425 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ─── Linux: .deb ───────────────────────────────────────────────────────────
+  deb:
+    name: Build .deb (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev dpkg-dev
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Build .deb
+        run: |
+          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
+          ARCH=amd64
+          PKG_DIR="chesser-ai_${VERSION}_${ARCH}"
+
+          mkdir -p "$PKG_DIR/usr/bin"
+          mkdir -p "$PKG_DIR/DEBIAN"
+          cp target/release/chesser "$PKG_DIR/usr/bin/chesser"
+
+          # Calculate installed size in KB
+          INSTALLED_SIZE=$(du -sk "$PKG_DIR/usr/bin/chesser" | cut -f1)
+
+          cat > "$PKG_DIR/DEBIAN/control" <<EOF
+          Package: chesser-ai
+          Version: ${VERSION}
+          Section: games
+          Priority: optional
+          Architecture: ${ARCH}
+          Maintainer: Chesser-AI Contributors
+          Installed-Size: ${INSTALLED_SIZE}
+          Depends: libc6, libssl3
+          Description: Chesser-AI — Chess AI with rules toggle, bots, LLM integration
+           Chesser-AI is a complete chess AI application in Rust with a rules toggle,
+           bot players, LLM integration, and AI-vs-AI arena mode with telemetry.
+          EOF
+
+          chmod 755 "$PKG_DIR/usr/bin/chesser"
+
+          dpkg-deb --build --root-owner-group "$PKG_DIR" "chesser-${VERSION}-${ARCH}.deb"
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesser-deb
+          path: chesser-*.deb
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: chesser-*.deb
+          tag_name: ${{ github.ref_name }}
+
+  # ─── Linux: .flatpak ──────────────────────────────────────────────────────
+  flatpak:
+    name: Build .flatpak
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y flathub org.freedesktop.Platform//23.08
+          sudo flatpak install -y flathub org.freedesktop.Sdk//23.08
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Create flatpak manifest
+        run: |
+          mkdir -p flatpak/files/bin
+          mkdir -p flatpak/files/share/application
+          mkdir -p flatpak/files/share/icons/hicolor/128x128/apps
+
+          cp target/release/chesser flatpak/files/bin/chesser
+
+          cat > flatpak/files/share/application/chesser.desktop <<'EOF'
+          [Desktop Entry]
+          Name=Chesser-AI
+          GenericName=Chess AI
+          Exec=chesser
+          Icon=chesser
+          Type=Application
+          Categories=Game;
+          EOF
+
+          python3 -c "
+          from pathlib import Path
+          import struct, zlib
+          sig = b'\x89PNG\r\n\x1a\n'
+          ihdr = struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
+          crc = zlib.crc32(b'IHDR' + ihdr) & 0xffffffff
+          ihdr_chunk = struct.pack('>I', 13) + b'IHDR' + ihdr + struct.pack('>I', crc)
+          idat_data = zlib.compress(b'\x00\x00\x00\x00\x00')
+          crc2 = zlib.crc32(b'IDAT' + idat_data) & 0xffffffff
+          idat_chunk = struct.pack('>I', len(idat_data)) + b'IDAT' + idat_data + struct.pack('>I', crc2)
+          iend = struct.pack('>I', 0) + b'IEND' + struct.pack('>I', zlib.crc32(b'IEND') & 0xffffffff)
+          Path('flatpak/files/share/icons/hicolor/128x128/apps/chesser.png').write_bytes(sig + ihdr_chunk + idat_chunk + iend)
+          "
+
+          cat > flatpak/chesser.json <<EOF
+          {
+            "app-id": "com.github.ChesserAI.Chesser",
+            "runtime": "org.freedesktop.Platform",
+            "runtime-version": "23.08",
+            "sdk": "org.freedesktop.Sdk",
+            "sdk-extensions": [],
+            "branch": "stable",
+            "finish-args": [
+              "--share=network",
+              "--share=ipc",
+              "--socket=fallback-x11",
+              "--socket=wayland",
+              "--talk-name=org.freedesktop.Notifications"
+            ],
+            "modules": [
+              {
+                "name": "chesser",
+                "build-system": "simple-build-system",
+                "build-commands": [
+                  "install -Dm755 files/bin/chesser /app/bin/chesser",
+                  "install -Dm644 files/share/application/chesser.desktop /app/share/application/chesser.desktop",
+                  "install -Dm644 files/share/icons/hicolor/128x128/apps/chesser.png /app/share/icons/hicolor/128x128/apps/chesser.png"
+                ],
+                "source": "file://$(pwd)/flatpak/files"
+              }
+            ],
+            "cleanup": [
+              "/include",
+              "/lib/pkgconfig"
+            ]
+          }
+          EOF
+
+      - name: Build flatpak
+        run: |
+          set +e
+          echo "::error::Starting flatpak build step"
+          # flatpak-builder 1.4.8 requires: flatpak-builder [OPTION…] DIRECTORY MANIFEST
+          # Build into a local flatpak repo (fresh directory, will be created)
+          sudo flatpak-builder --force-clean --repo=flatpak/repo flatpak/build flatpak/chesser.json > flatpak-debug.log 2>&1
+          BUILD_EXIT=$?
+          echo "::error::flatpak-builder exit code: $BUILD_EXIT"
+          if [ $BUILD_EXIT -ne 0 ]; then
+            echo "::error::flatpak-builder FAILED"
+            echo "::error::Debug log: $(cat flatpak-debug.log | tr '\n' '|')"
+            exit 1
+          fi
+          echo "flatpak-builder succeeded"
+          # List refs in local repo
+          REFS=$(sudo flatpak list --repo=flatpak/repo --columns=ref 2>&1)
+          echo "=== Repo refs ===" | tee -a flatpak-debug.log
+          echo "$REFS" | tee -a flatpak-debug.log
+          echo "::error::Flatpak repo refs: $REFS"
+          # Try bundle from local repo with various ref formats
+          for ref in "app/com.github.ChesserAI.Chesser/x86_64/stable" "com.github.ChesserAI.Chesser/x86_64/stable" "app/com.github.ChesserAI.Chesser" "com.github.ChesserAI.Chesser"; do
+            echo "=== Trying ref: $ref ===" | tee -a flatpak-debug.log
+            sudo flatpak build-bundle flatpak/repo "chesser-${{ github.ref_name }}.flatpak" "$ref" >> flatpak-debug.log 2>&1
+            BUNDLE_EXIT=$?
+            if [ $BUNDLE_EXIT -eq 0 ]; then
+              echo "Bundle succeeded with ref: $ref" | tee -a flatpak-debug.log
+              ls -la chesser-${{ github.ref_name }}.flatpak
+              exit 0
+            fi
+            echo "::error::Bundle failed with ref: $ref (exit $BUNDLE_EXIT)"
+          done
+          echo "::error::Flatpak build-bundle failed for all ref formats"
+          exit 1
+
+      - name: Upload flatpak debug log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-debug-log
+          path: flatpak-debug.log
+
+      - name: Upload .flatpak
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesser-flatpak
+          path: chesser-${{ github.ref_name }}.flatpak
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: chesser-${{ github.ref_name }}.flatpak
+          tag_name: ${{ github.ref_name }}
+
+  # ─── macOS: .dmg ───────────────────────────────────────────────────────────
+  dmg:
+    name: Build .dmg (macOS)
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Create .dmg
+        run: |
+          VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')
+          APP_DIR="chesser-${{ github.ref_name }}.app"
+          mkdir -p "$APP_DIR/Contents/MacOS"
+          cp target/release/chesser "$APP_DIR/Contents/MacOS/chesser"
+
+          cat > "$APP_DIR/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>Chesser-AI</string>
+            <key>CFBundleDisplayName</key>
+            <string>Chesser-AI</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.github.ChesserAI.Chesser</string>
+            <key>CFBundleVersion</key>
+            <string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${VERSION}</string>
+            <key>CFBundleExecutable</key>
+            <string>chesser</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>10.14</string>
+          </dict>
+          </plist>
+          EOF
+
+          hdiutil create -volname "Chesser-${{ github.ref_name }}" \
+            -srcfolder "$APP_DIR" \
+            -ov -format UDZO "chesser-${{ github.ref_name }}.dmg"
+
+      - name: Upload .dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesser-dmg
+          path: chesser-${{ github.ref_name }}.dmg
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: chesser-${{ github.ref_name }}.dmg
+          tag_name: ${{ github.ref_name }}
+
+  # ─── Windows: .exe ─────────────────────────────────────────────────────────
+  exe:
+    name: Build .exe (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Rename .exe
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          Rename-Item "target\release\chesser.exe" "chesser-$version.exe"
+
+      - name: Upload .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesser-exe
+          path: target/release/chesser-*.exe
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/chesser-*.exe
+          tag_name: ${{ github.ref_name }}
+
+  # ─── Windows: .msi ─────────────────────────────────────────────────────────
+  msi:
+    name: Build .msi (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Build .msi with WiX
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $exePath = (Resolve-Path "target\release\chesser.exe").Path
+
+          # Ensure TLS 1.2 for downloads
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+          # Download WiX 3.14.1 binaries
+          $wixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
+          Invoke-WebRequest -Uri $wixUrl -OutFile wix314-binaries.zip -UseBasicParsing
+          Expand-Archive -Path wix314-binaries.zip -DestinationPath wix314
+
+          # Find candle.exe - search both wix314 dir and Program Files
+          $candlePath = (Get-ChildItem "wix314" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          if (-not $candlePath) {
+            $candlePath = (Get-ChildItem "C:\Program Files (x86)\WiX Toolset" -Recurse -Filter "candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          }
+          if (-not $candlePath) {
+            Write-Error "WiX Toolset not found"
+            exit 1
+          }
+          $wixDir = Split-Path $candlePath -Parent
+          $env:PATH = "$wixDir;$env:PATH"
+
+          # Debug: show WiX dir contents
+          Write-Host "=== WiX dir contents ==="
+          Get-ChildItem $wixDir -Name | Select-Object -First 15
+          Write-Host "=== candle version ==="
+          & candle --version 2>&1
+
+          # Create WiX XML
+          $versionClean = ($version -replace '[^0-9.]', '')
+          if ($versionClean -notmatch '^\d+\.\d+\.\d+') {
+            $versionClean = "0.0.0"
+          }
+
+          $wixXml = @"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+            <Product Id="*" Name="Chesser-AI" Language="1033" Version="${versionClean}" Manufacturer="Chesser-AI Contributors">
+              <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Description="Chesser-AI - Chess AI application" />
+              <Media Id="1" Cabinet="chesser.cab" CompressionLevel="high" />
+              <Directory Id="TARGETDIR" Name="SourceDir">
+                <Directory Id="ProgramFiles64Folder">
+                  <Directory Id="INSTALLFOLDER" Name="Chesser-AI" />
+                </Directory>
+              </Directory>
+              <ComponentGroup Id="ProductComponents">
+                <Component Id="ChesserComponent" Directory="INSTALLFOLDER">
+                  <File Id="ChesserExe" Source="$exePath" KeyPath="yes" />
+                </Component>
+              </ComponentGroup>
+              <Feature Id="MainFeature" Title="Chesser-AI" Level="1">
+                <ComponentGroupRef Id="ProductComponents" />
+              </Feature>
+            </Product>
+          </Wix>
+          "@
+
+          $wixXmlPath = "chesser.wxs"
+          # Write without BOM to avoid WiX XML parsing errors
+          $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+          [System.IO.File]::WriteAllText($wixXmlPath, $wixXml, $utf8NoBom)
+
+          Write-Host "WiX dir: $wixDir"
+          Write-Host "Candle: $(Get-Command candle -ErrorAction SilentlyContinue)"
+          
+          Write-Host "=== Running candle ==="
+          $candleOutput = & candle "-arch" "x64" "-out" "chesser.wixobj" $wixXmlPath 2>&1
+          $candleExit = $LASTEXITCODE
+          $candleOutput | Tee-Object -FilePath msi-debug.log
+          if ($candleExit -ne 0) {
+            Write-Host "::error::candle failed with exit code $candleExit"
+            Write-Host "::error::candle output: $candleOutput"
+            exit 1
+          }
+
+          Write-Host "=== Running light ==="
+          $lightOutput = & light "-out" "chesser-$version.msi" "chesser.wixobj" 2>&1
+          $lightExit = $LASTEXITCODE
+          $lightOutput | Tee-Object -FilePath msi-debug.log -Append
+          if ($lightExit -ne 0) {
+            Write-Host "::error::light failed with exit code $lightExit"
+            Write-Host "::error::light output: $lightOutput"
+            exit 1
+          }
+          
+          Write-Host "MSI built: chesser-$version.msi"
+
+      - name: Upload msi debug log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msi-debug-log
+          path: msi-debug.log
+
+      - name: Upload .msi
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesser-msi
+          path: chesser-*.msi
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: chesser-*.msi
+          tag_name: ${{ github.ref_name }}
