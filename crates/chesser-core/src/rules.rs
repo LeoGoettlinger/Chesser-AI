@@ -235,12 +235,8 @@ impl Game {
 
         // Determine the piece role. If a piece exists at the from-square,
         // use its role; otherwise spawn a new Queen there.
-        let role = self
-            .position
-            .board()
-            .piece_at(from)
-            .map(|p| p.role)
-            .unwrap_or(shakmaty::Role::Queen);
+        let existing = self.position.board().piece_at(from);
+        let role = existing.map(|p| p.role).unwrap_or(shakmaty::Role::Queen);
 
         // Optional promotion suffix (e.g. e7e8q).
         let promotion = if chars.len() > 4 {
@@ -255,14 +251,37 @@ impl Game {
             None
         };
 
-        let mv = Move::Normal {
-            role,
-            from,
-            to,
-            capture: None,
-            promotion,
-        };
-        self.apply_free_move(mv)
+        if existing.is_none() {
+            // Spawn move: no piece at from — place a new piece directly
+            // at the destination. play_unchecked would panic on empty from.
+            let color = if self.turn() == PlayerColor::White {
+                shakmaty::Color::White
+            } else {
+                shakmaty::Color::Black
+            };
+            // Remove any piece at the destination (capture).
+            self.position.set_piece_at(to, None);
+            let piece = shakmaty::Piece::new(role, color);
+            self.position.set_piece_at(to, Some(piece));
+            // Record the move in history (promotion is None for spawns).
+            let mv = Move::Normal {
+                role,
+                from,
+                to,
+                capture: None,
+                promotion,
+            };
+            self.record_free_move(mv);
+        } else {
+            let mv = Move::Normal {
+                role,
+                from,
+                to,
+                capture: None,
+                promotion,
+            };
+            self.apply_free_move(mv)
+        }
     }
 
     /// Apply a move without any legality checking (Free mode).
@@ -270,7 +289,11 @@ impl Game {
         // Use play_unchecked — shakmaty applies the move to the board directly
         // without verifying that it follows chess rules.
         self.position.play_unchecked(mv);
+        self.record_free_move(mv)
+    }
 
+    /// Shared bookkeeping after a Free-mode move (spawn or normal).
+    fn record_free_move(&mut self, mv: Move) -> Result<(), RulesError> {
         // Update en-passant square tracking from the FEN.
         let new_ep = Fen::from_position(&self.position, EnPassantMode::Legal);
         let ep_square = new_ep.to_string()
