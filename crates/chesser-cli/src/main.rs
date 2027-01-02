@@ -195,7 +195,6 @@ struct ModelsArgs {
 async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
     use chesser_core::rules::{Game, PlayerColor};
     use chesser_core::bot::{ChessPlayer, MaterialBot, RandomBot, UciEngine, UciConfig};
-    use chesser_core::llm::{KiloProvider, KiloConfig, OllamaProvider, OllamaConfig, LlmProvider, LlmRequest};
     use chesser_core::resilience::{ResilientClient, ResilienceConfig};
 
     let mut game = match &args.fen {
@@ -235,9 +234,6 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
     println!("You play White. Opponent: {}", opponent.name());
     println!("Enter moves in UCI (e.g. e2e4). Type 'toggle' to switch rules on/off. 'quit' to exit.\n");
 
-    let mut game = game;
-    let mut opponent = opponent;
-
     while !game.is_game_over() {
         // Human (White) moves first.
         if game.turn() == PlayerColor::White {
@@ -254,7 +250,7 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
                 });
                 continue;
             }
-            match game.make_move(&uci.trim()) {
+            match game.make_move(uci.trim()) {
                 Ok(()) => {
                     draw_board(&game);
                 }
@@ -321,8 +317,7 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
 
 async fn cmd_arena(args: ArenaArgs) -> anyhow::Result<()> {
     use chesser_core::arena::{ArenaConfig, ArenaMatch, run_llm_arena};
-    use chesser_core::bot::{ChessPlayer, MaterialBot, RandomBot, UciEngine, UciConfig};
-    use chesser_core::llm::{KiloProvider, KiloConfig, OllamaProvider, OllamaConfig, LlmProvider};
+    use chesser_core::bot::ChessPlayer;
     use chesser_core::resilience::ResilienceConfig;
 
     let white_rules_mode = match args.white_rules {
@@ -420,8 +415,7 @@ fn build_arena_player(
     is_white: bool,
     model: &str,
 ) -> anyhow::Result<Box<dyn ChessPlayer>> {
-    use chesser_core::bot::{ChessPlayer, MaterialBot, RandomBot, UciEngine, UciConfig};
-    use chesser_core::llm::{KiloProvider, KiloConfig, OllamaProvider, OllamaConfig, LlmProvider};
+    use chesser_core::bot::{MaterialBot, RandomBot, UciEngine, UciConfig};
     use chesser_core::resilience::{ResilientClient, ResilienceConfig};
 
     let kind = if is_white { args.white } else { args.black };
@@ -578,7 +572,7 @@ use chesser_core::resilience::ResilientClient;
 // ---------------------------------------------------------------------------
 
 fn draw_board(game: &Game) {
-    use shakmaty::{Color, File, Position, Rank, Role, Square};
+    use shakmaty::{File, Position, Rank, Square};
     use chesser_core::rules::PlayerColor;
 
     println!();
@@ -587,7 +581,7 @@ fn draw_board(game: &Game) {
 
     let board = game.position().board();
     for rank in (0..8).rev() {
-        let mut row = String::from(format!("{} |", rank + 1));
+        let mut row = format!("{} |", rank + 1);
         for file in 0..8 {
             let sq = Square::from_coords(File::new(file as u32), Rank::new(rank as u32));
             match board.piece_at(sq) {
@@ -624,7 +618,6 @@ fn piece_char(role: shakmaty::Role, color: shakmaty::Color) -> char {
         shakmaty::Role::Bishop => ('B', 'b'),
         shakmaty::Role::Knight => ('N', 'n'),
         shakmaty::Role::Pawn => ('P', 'p'),
-        _ => ('?', '?'),
     };
     match color {
         shakmaty::Color::White => upper,
