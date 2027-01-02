@@ -81,4 +81,9 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' /tmp/clippy.log | grep -E "^(warning|error):|-->" | tr '\n' '|' | sed 's/^/::error::clippy-diagnostic: /'
           exit $status
       - name: Format check
-        run: cargo fmt -- --check
+        run: |
+          set +e
+          cargo fmt -- --check 2>&1 | tee /tmp/fmt.log
+          status=${PIPESTATUS[0]}
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/fmt.log | grep -E "Diff in|^[+-]" | tr '\n' '|' | sed 's/^/::error::fmt-diagnostic: /'
+          exit $status
