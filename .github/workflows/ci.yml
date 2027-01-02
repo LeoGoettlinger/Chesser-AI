@@ -24,7 +24,14 @@ jobs:
       - name: Check
         run: cargo check --all-targets
       - name: Test
-        run: cargo test
+        run: |
+          set +e
+          cargo test 2>&1 | tee /tmp/test.log
+          status=${PIPESTATUS[0]}
+          # Surface test failures as annotations (flattened to one line).
+          grep -E "FAILED|panicked at|assertion|^---- |test result:" /tmp/test.log \
+            | tr '\n' '|' | sed 's/^/::error::test-diagnostic: /'
+          exit $status
       - name: Build release
         run: cargo build --release
 
@@ -64,6 +71,11 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: |
+          set +e
+          cargo clippy --all-targets -- -D warnings 2>&1 | tee /tmp/clippy.log
+          status=${PIPESTATUS[0]}
+          grep -E "^error|^warning|-->" /tmp/clippy.log | tr '\n' '|' | sed 's/^/::error::clippy-diagnostic: /'
+          exit $status
       - name: Format check
         run: cargo fmt -- --check
