@@ -251,37 +251,19 @@ impl Game {
             None
         };
 
-        if existing.is_none() {
-            // Spawn move: no piece at from — place a new piece directly
-            // at the destination. play_unchecked would panic on empty from.
-            let color = if self.turn() == PlayerColor::White {
-                shakmaty::Color::White
-            } else {
-                shakmaty::Color::Black
-            };
-            // Remove any piece at the destination (capture).
-            self.position.set_piece_at(to, None);
-            let piece = shakmaty::Piece { role, color };
-            self.position.set_piece_at(to, Some(piece));
-            // Record the move in history (promotion is None for spawns).
-            let mv = Move::Normal {
-                role,
-                from,
-                to,
-                capture: None,
-                promotion,
-            };
-            self.record_free_move(mv);
-        } else {
-            let mv = Move::Normal {
-                role,
-                from,
-                to,
-                capture: None,
-                promotion,
-            };
-            self.apply_free_move(mv)
-        }
+        // Apply the move. In Free mode there is no legality check: if a piece
+        // exists at the from-square its role is used, otherwise a new Queen is
+        // spawned. play_unchecked applies the move directly; discarding the
+        // (possibly empty) from-square is harmless, and set_piece_at replaces
+        // whatever sits at the destination (capture).
+        let mv = Move::Normal {
+            role,
+            from,
+            to,
+            capture: None,
+            promotion,
+        };
+        self.apply_free_move(mv)
     }
 
     /// Apply a move without any legality checking (Free mode).
