@@ -301,16 +301,14 @@ impl UciEngine {
             send(&mut writer, "go").await?;
         }
 
-        let mut best_move = String::new();
-        loop {
+        let best_move = loop {
             line.clear();
             reader.read_line(&mut line).await.unwrap_or(0);
             let trimmed = line.trim();
             if trimmed.starts_with("bestmove") {
-                best_move = trimmed.split_whitespace().nth(1).unwrap_or("").to_string();
-                break;
+                break trimmed.split_whitespace().nth(1).unwrap_or("").to_string();
             }
-        }
+        };
 
         if best_move.is_empty() || best_move == "(none)" {
             return Err(BotError::Engine("no move from engine".to_string()));
@@ -345,7 +343,6 @@ impl ChessPlayer for UciEngine {
         let mut reader = BufReader::new(stdout);
 
         fn send(stdin: &mut impl std::io::Write, cmd: &str) -> std::io::Result<()> {
-            use std::io::Write;
             writeln!(stdin, "{cmd}")?;
             stdin.flush()
         }
