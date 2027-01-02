@@ -152,7 +152,10 @@ impl KiloProvider {
     }
 
     async fn call_model(&self, model: &str, system: &str, user: &str) -> Result<String, LlmError> {
-        let url = format!("{}/v1/chat/completions", self.config.base_url.trim_end_matches('/'));
+        let url = format!(
+            "{}/v1/chat/completions",
+            self.config.base_url.trim_end_matches('/')
+        );
 
         let body = serde_json::json!({
             "model": model,
@@ -192,8 +195,8 @@ impl KiloProvider {
             });
         }
 
-        let json: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|e| LlmError::Parse(format!("JSON parse: {e}")))?;
+        let json: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| LlmError::Parse(format!("JSON parse: {e}")))?;
 
         let content = json
             .get("choices")
@@ -419,8 +422,8 @@ impl LlmProvider for OllamaProvider {
             });
         }
 
-        let json: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|e| LlmError::Parse(format!("JSON parse: {e}")))?;
+        let json: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| LlmError::Parse(format!("JSON parse: {e}")))?;
 
         let content = json
             .get("response")

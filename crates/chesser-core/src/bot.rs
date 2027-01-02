@@ -8,7 +8,7 @@
 use crate::rules::Game;
 use async_trait::async_trait;
 use rand::Rng;
-use shakmaty::{uci::UciMove, CastlingMode, Role, Chess, Move, Position};
+use shakmaty::{uci::UciMove, CastlingMode, Chess, Move, Position, Role};
 use std::str::FromStr;
 
 /// Errors from the bot layer.
@@ -371,13 +371,22 @@ impl ChessPlayer for UciEngine {
         }
 
         if self.config.skill_level > 0 {
-            let _ = send(&mut stdin, &format!("setoption name Skill Level value {}", self.config.skill_level));
+            let _ = send(
+                &mut stdin,
+                &format!(
+                    "setoption name Skill Level value {}",
+                    self.config.skill_level
+                ),
+            );
         }
 
         // Send the position and go.
         send(&mut stdin, &format!("position fen {}", game.fen()))?;
         if self.config.move_time_ms > 0 {
-            send(&mut stdin, &format!("go movetime {}", self.config.move_time_ms))?;
+            send(
+                &mut stdin,
+                &format!("go movetime {}", self.config.move_time_ms),
+            )?;
         } else {
             send(&mut stdin, "go")?;
         }
@@ -391,11 +400,7 @@ impl ChessPlayer for UciEngine {
             }
             let trimmed = line.trim();
             if trimmed.starts_with("bestmove") {
-                best_move = trimmed
-                    .split_whitespace()
-                    .nth(1)
-                    .unwrap_or("")
-                    .to_string();
+                best_move = trimmed.split_whitespace().nth(1).unwrap_or("").to_string();
                 break;
             }
         }
@@ -479,9 +484,8 @@ mod tests {
     #[tokio::test]
     async fn test_material_bot_prefers_capture() {
         // Set up a position where a capture is available
-        let mut game = Game::from_fen(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-        ).unwrap();
+        let mut game =
+            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
         // 1. e4 d5 2. exd5 — white captures a pawn
         game.make_move("e2e4").unwrap();
         game.make_move("d7d5").unwrap();
@@ -534,8 +538,8 @@ mod tests {
 
     #[test]
     fn test_move_to_uci() {
-        use shakmaty::Position;
         use shakmaty::uci::UciMove;
+        use shakmaty::Position;
         let game = Game::new();
         let moves = game.position().legal_moves();
         for m in moves.iter().take(5) {

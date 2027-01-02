@@ -656,8 +656,6 @@ async fn read_line(prompt: &str) -> anyhow::Result<String> {
     print!("{prompt}");
     std::io::Write::flush(&mut std::io::stdout())?;
     let mut line = String::new();
-    tokio::task::block_in_place(|| {
-        std::io::stdin().read_line(&mut line)
-    })?;
+    tokio::task::block_in_place(|| std::io::stdin().read_line(&mut line))?;
     Ok(line.trim().to_string())
 }
