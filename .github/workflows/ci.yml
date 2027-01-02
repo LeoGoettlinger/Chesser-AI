@@ -86,4 +86,5 @@ jobs:
           cargo fmt -- --check 2>&1 | tee /tmp/fmt.log
           status=${PIPESTATUS[0]}
           sed 's/\x1b\[[0-9;]*m//g' /tmp/fmt.log | awk '/^Diff in/{if(buf!="")print "::error::fmt::" buf; buf=$0; next} {buf=buf " | " $0} END{if(buf!="")print "::error::fmt::" buf}'
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/fmt.log >> "$GITHUB_STEP_SUMMARY"
           exit $status
