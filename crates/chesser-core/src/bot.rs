@@ -253,7 +253,7 @@ impl UciEngine {
 
     /// Query a UCI engine over TCP.
     async fn query_tcp(config: &UciConfig, game: &Game) -> Result<String, BotError> {
-        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        use tokio::io::{AsyncBufReadExt, BufReader};
         use tokio::net::TcpStream;
 
         let stream = TcpStream::connect((config.tcp_host.as_str(), config.tcp_port))
@@ -301,18 +301,17 @@ impl UciEngine {
             send(&mut writer, "go").await?;
         }
 
-        let mut best_move: Option<String> = None;
+        let mut best_move = String::new();
         loop {
             line.clear();
             reader.read_line(&mut line).await.unwrap_or(0);
             let trimmed = line.trim();
             if trimmed.starts_with("bestmove") {
-                best_move = Some(trimmed.split_whitespace().nth(1).unwrap_or("").to_string());
+                best_move = trimmed.split_whitespace().nth(1).unwrap_or("").to_string();
                 break;
             }
         }
 
-        let best_move = best_move.unwrap_or_default();
         if best_move.is_empty() || best_move == "(none)" {
             return Err(BotError::Engine("no move from engine".to_string()));
         }
@@ -327,7 +326,7 @@ impl ChessPlayer for UciEngine {
     }
 
     async fn choose_move(&self, game: &Game) -> Result<String, BotError> {
-        use std::io::{BufRead, BufReader, Write};
+        use std::io::{BufRead, BufReader};
 
         if self.config.tcp_port > 0 {
             return Self::query_tcp(&self.config, game).await;
@@ -346,6 +345,7 @@ impl ChessPlayer for UciEngine {
         let mut reader = BufReader::new(stdout);
 
         fn send(stdin: &mut impl std::io::Write, cmd: &str) -> std::io::Result<()> {
+            use std::io::Write;
             writeln!(stdin, "{cmd}")?;
             stdin.flush()
         }
@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn test_bot_error_from_io() {
-        let io_err = std::io::Error::new(std::io::ErrorKind::Other, "io test");
+        let io_err = std::io::Error::other("io test");
         let bot_err: BotError = io_err.into();
         assert!(matches!(bot_err, BotError::Engine(_)));
     }

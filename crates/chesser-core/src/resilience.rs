@@ -186,14 +186,9 @@ impl ResilientClient {
         // The KiloProvider exposes fallback models via available_models().
         let models = self.provider.available_models();
         let current = self.provider.model_name();
-        for model in models {
-            if model != current {
-                // In a real implementation, this would swap the active model.
-                // For now, we signal that fallback is available.
-                return Some(model);
-            }
-        }
-        None
+        models
+            .into_iter()
+            .find(|m| m.as_str() != current)
     }
 }
 

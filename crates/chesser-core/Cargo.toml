@@ -3,6 +3,7 @@ name = "chesser-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 description = "Modular chess engine core: rules, LLM providers, bots and arena matches"
 
 [dependencies]
@@ -12,6 +13,5 @@ tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-anyhow.workspace = true
 async-trait.workspace = true
 rand.workspace = true

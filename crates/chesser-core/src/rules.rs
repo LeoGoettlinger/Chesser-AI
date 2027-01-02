@@ -6,11 +6,10 @@ use shakmaty::{
     uci::UciMove,
     san::San,
     zobrist::Zobrist64,
-    EnPassantMode, CastlingMode, FromSetup, Position, Role,
-    Chess, Move, MoveList, Outcome, PlayError,
+    EnPassantMode, CastlingMode, FromSetup, Position,
+    Chess, Move, MoveList, PlayError,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::str::FromStr;
 
 /// Which side a player controls.
@@ -45,18 +44,13 @@ impl PlayerColor {
 }
 
 /// Whether chess movement rules are enforced or disabled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RulesMode {
     /// Standard chess rules: only legal moves are allowed.
+    #[default]
     Standard,
     /// Free mode: pieces can move anywhere; no legality checking.
     Free,
-}
-
-impl Default for RulesMode {
-    fn default() -> Self {
-        RulesMode::Standard
-    }
 }
 
 /// The current state of a chess game.
@@ -172,8 +166,13 @@ impl Game {
     }
 
     /// All legal moves as `shakmaty::Move` objects.
+    /// In Free mode there is no legal-move list, so this returns an empty list.
     pub fn legal_moves_raw(&self) -> MoveList {
-        self.position.legal_moves()
+        if self.rules_mode == RulesMode::Free {
+            MoveList::new()
+        } else {
+            self.position.legal_moves()
+        }
     }
 
     /// Generate all possible moves in Free mode.
@@ -364,22 +363,40 @@ impl Game {
     }
 
     /// Check if the game is over (checkmate, stalemate, etc.).
+    /// In Free mode the game never ends by standard chess rules (king
+    /// captures are allowed), so this always returns false.
     pub fn is_game_over(&self) -> bool {
+        if self.rules_mode == RulesMode::Free {
+            return false;
+        }
         self.position.is_game_over()
     }
 
     /// Check if the side to move is in check.
+    /// In Free mode there are no movement rules, so this is always false.
     pub fn is_check(&self) -> bool {
+        if self.rules_mode == RulesMode::Free {
+            return false;
+        }
         self.position.is_check()
     }
 
     /// Check if the side to move is in checkmate.
+    /// In Free mode this is always false (no legal-move list, kings may be
+    /// captured, so shakmaty's checkmate detection would panic without a king).
     pub fn is_checkmate(&self) -> bool {
+        if self.rules_mode == RulesMode::Free {
+            return false;
+        }
         self.position.is_checkmate()
     }
 
     /// Check if the side to move is in stalemate.
+    /// In Free mode this is always false (would panic without a king).
     pub fn is_stalemate(&self) -> bool {
+        if self.rules_mode == RulesMode::Free {
+            return false;
+        }
         self.position.is_stalemate()
     }
 
@@ -403,13 +420,27 @@ impl Game {
     }
 
     /// Check for any draw condition.
+    /// In Free mode only the king-independent conditions (threefold
+    /// repetition, fifty-move rule) apply — stalemate needs a legal-move
+    /// list and would panic without a king.
     pub fn is_draw(&self) -> bool {
+        if self.rules_mode == RulesMode::Free {
+            return self.is_threefold_repetition() || self.is_fifty_move_rule();
+        }
         self.is_threefold_repetition() || self.is_fifty_move_rule() || self.is_stalemate()
     }
 
     /// Current game state.
     pub fn state(&self) -> GameState {
-        if self.is_checkmate() {
+        if self.rules_mode == RulesMode::Free {
+            // Free mode never ends by standard chess rules — only the safe
+            // (king-independent) draw conditions can end the game.
+            if self.is_threefold_repetition() || self.is_fifty_move_rule() {
+                GameState::Draw
+            } else {
+                GameState::Playing
+            }
+        } else if self.is_checkmate() {
             GameState::Finished {
                 winner: self.turn().other(),
             }
@@ -455,7 +486,7 @@ impl Game {
                 pgn.push_str(result);
             }
             GameState::Draw => pgn.push_str("1/2-1/2"),
-            GameState::Playing => pgn.push_str("*"),
+            GameState::Playing => pgn.push('*'),
         }
         pgn
     }

@@ -385,6 +385,18 @@ pub fn get_resilience_stats(client: &ResilientClient) -> &ResilienceStats {
     client.stats()
 }
 
+/// Safe game-over check that doesn't panic in Free mode (where the king
+/// may be in an illegal position).
+fn is_game_over_safe(game: &Game) -> bool {
+    if game.rules_mode() == crate::rules::RulesMode::Free {
+        // In Free mode, the game never ends by standard chess rules —
+        // we just rely on the ply limit.
+        false
+    } else {
+        game.is_game_over()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,7 +509,7 @@ mod tests {
         let game = &outcome.games[0];
         assert_eq!(game.white_player, "W");
         assert_eq!(game.black_player, "B");
-        assert!(game.moves.len() > 0);
+        assert!(!game.moves.is_empty());
         // Each move telemetry should have valid fields
         for mv in &game.moves {
             assert!(!mv.uci.is_empty());
@@ -518,14 +530,4 @@ mod tests {
     }
 }
 
-/// Safe game-over check that doesn't panic in Free mode (where the king
-/// may be in an illegal position).
-fn is_game_over_safe(game: &Game) -> bool {
-    if game.rules_mode() == crate::rules::RulesMode::Free {
-        // In Free mode, the game never ends by standard chess rules —
-        // we just rely on the ply limit.
-        false
-    } else {
-        game.is_game_over()
-    }
-}
+
