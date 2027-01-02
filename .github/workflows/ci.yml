@@ -28,9 +28,7 @@ jobs:
           set +e
           cargo test 2>&1 | tee /tmp/test.log
           status=${PIPESTATUS[0]}
-          # Surface test failures as annotations (flattened to one line).
-          grep -E "FAILED|panicked at|assertion|^---- |test result:" /tmp/test.log \
-            | tr '\n' '|' | sed 's/^/::error::test-diagnostic: /'
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -E "FAILED|panicked at|assertion|^---- |test result:" | tr '\n' '|' | sed 's/^/::error::test-diagnostic: /'
           exit $status
       - name: Build release
         run: cargo build --release
@@ -45,7 +43,12 @@ jobs:
       - name: Check
         run: cargo check --all-targets
       - name: Test
-        run: cargo test
+        run: |
+          set +e
+          cargo test 2>&1 | tee /tmp/test.log
+          status=${PIPESTATUS[0]}
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -E "FAILED|panicked at|assertion|^---- |test result:" | tr '\n' '|' | sed 's/^/::error::test-diagnostic: /'
+          exit $status
 
   build-windows:
     name: Build & Test (Windows)
@@ -75,7 +78,7 @@ jobs:
           set +e
           cargo clippy --all-targets -- -D warnings 2>&1 | tee /tmp/clippy.log
           status=${PIPESTATUS[0]}
-          grep -E "^error|^warning|-->" /tmp/clippy.log | tr '\n' '|' | sed 's/^/::error::clippy-diagnostic: /'
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/clippy.log | grep -E "^(warning|error):|-->" | tr '\n' '|' | sed 's/^/::error::clippy-diagnostic: /'
           exit $status
       - name: Format check
         run: cargo fmt -- --check
