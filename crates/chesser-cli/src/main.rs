@@ -271,7 +271,12 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
         }
 
         let mv = opponent.choose_move(&game).await.map_err(|e| anyhow::anyhow!(e))?;
-        if game.legal_moves().contains(&mv) {
+        let is_legal = if game.rules_mode() == chesser_core::rules::RulesMode::Free {
+            mv.len() >= 4
+        } else {
+            game.legal_moves().contains(&mv)
+        };
+        if is_legal {
             game.make_move(&mv)?;
             draw_board(&game);
             println!("Opponent ({}): {}", opponent.name(), mv);
@@ -534,7 +539,12 @@ impl ChessPlayer for LlmPlayPlayer {
             let result = client.request_move(&req).await;
             match result {
                 Ok(mv) => {
-                    if game.legal_moves().contains(&mv.uci) {
+                    let is_legal = if game.rules_mode() == chesser_core::rules::RulesMode::Free {
+                        mv.uci.len() >= 4
+                    } else {
+                        game.legal_moves().contains(&mv.uci)
+                    };
+                    if is_legal {
                         return Ok(mv.uci);
                     }
                     feedback = Some(format!(

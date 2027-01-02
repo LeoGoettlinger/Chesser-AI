@@ -155,8 +155,9 @@ impl Game {
     }
 
     /// All legal moves in UCI format (e.g. `e2e4`, `e1g1`).
-    /// Respects the current rules mode: Standard returns only legal moves,
-    /// Free returns all possible moves.
+    /// In Standard mode this returns only legal chess moves.
+    /// In Free mode there is no legal-move list — any well-formed UCI
+    /// move is accepted, so this returns an empty vector.
     pub fn legal_moves(&self) -> Vec<String> {
         match self.rules_mode {
             RulesMode::Standard => {
@@ -166,7 +167,7 @@ impl Game {
                     .map(|m| UciMove::from_move(*m, CastlingMode::Chess960).to_string())
                     .collect()
             }
-            RulesMode::Free => self.free_moves(),
+            RulesMode::Free => Vec::new(),
         }
     }
 
@@ -175,49 +176,12 @@ impl Game {
         self.position.legal_moves()
     }
 
-    /// Generate all possible moves in Free mode: every piece on the board
-    /// can move to any other square on the 8x8 board.
-    /// King captures are excluded to avoid invalid board states.
+    /// Generate all possible moves in Free mode.
+    ///
+    /// Free mode has no legal-move list — any well-formed UCI move is
+    /// accepted at apply time. This function returns an empty vector.
     pub fn free_moves(&self) -> Vec<String> {
-        let board = self.position.board();
-        let mut moves = Vec::new();
-        for rank in 0..8u32 {
-            for file in 0..8u32 {
-                let from = shakmaty::Square::from_coords(
-                    shakmaty::File::new(file),
-                    shakmaty::Rank::new(rank),
-                );
-                if let Some(piece) = board.piece_at(from) {
-                    for r2 in 0..8u32 {
-                        for f2 in 0..8u32 {
-                            if file != f2 || rank != r2 {
-                                let to = shakmaty::Square::from_coords(
-                                    shakmaty::File::new(f2),
-                                    shakmaty::Rank::new(r2),
-                                );
-                                // Skip moves that would capture a king.
-                                if let Some(target) = board.piece_at(to) {
-                                    if target.role == shakmaty::Role::King {
-                                        continue;
-                                    }
-                                }
-                                let m = Move::Normal {
-                                    role: piece.role,
-                                    from,
-                                    to,
-                                    capture: None,
-                                    promotion: None,
-                                };
-                                moves.push(
-                                    UciMove::from_move(m, CastlingMode::Chess960).to_string(),
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        moves
+        Vec::new()
     }
 
     /// Apply a move given as a UCI string. Returns an error if the move
@@ -243,7 +207,15 @@ impl Game {
         self.apply_move(mv)
     }
 
-    /// Apply a move in Free mode: any piece can move to any square.
+    /// Apply a move in Free mode: any well-formed UCI move is accepted.
+    ///
+    /// Free mode has no legal-move list and no movement rules — the KI
+    /// hallucinates freely, like typing moves manually from a chat window.
+    /// The only check is that the UCI string parses as valid from-to
+    /// squares. If a piece exists at the from-square, its role is used;
+    /// if the square is empty, a new Queen is spawned there. King
+    /// captures are allowed — the game relies on the ply limit, not
+    /// standard game-over rules.
     fn make_free_move(&mut self, uci: &str) -> Result<(), RulesError> {
         // Parse from-to squares from the UCI string.
         let chars: Vec<char> = uci.chars().collect();
@@ -261,19 +233,16 @@ impl Game {
         let from = shakmaty::Square::from_coords(file_from, rank_from);
         let to = shakmaty::Square::from_coords(file_to, rank_to);
 
-        // Get the role of the piece at the from-square.
-        let piece = self.position.board().piece_at(from)
-            .ok_or_else(|| RulesError::InvalidMove(format!("no piece at {uci}")))?;
-        let role = piece.role;
+        // Determine the piece role. If a piece exists at the from-square,
+        // use its role; otherwise spawn a new Queen there.
+        let role = self
+            .position
+            .board()
+            .piece_at(from)
+            .map(|p| p.role)
+            .unwrap_or(shakmaty::Role::Queen);
 
-        // Skip moves that would capture a king (keeps board state valid).
-        if let Some(target) = self.position.board().piece_at(to) {
-            if target.role == shakmaty::Role::King {
-                return Err(RulesError::InvalidMove(format!("king capture not allowed: {uci}")));
-            }
-        }
-
-        // Check for promotion suffix.
+        // Optional promotion suffix (e.g. e7e8q).
         let promotion = if chars.len() > 4 {
             match chars[4] {
                 'q' => Some(shakmaty::Role::Queen),
@@ -643,11 +612,28 @@ mod tests {
     }
 
     #[test]
-    fn test_free_mode_rejects_empty_square() {
+    fn test_free_mode_spawns_from_empty_square() {
         let mut game = Game::new();
         game.set_rules_mode(RulesMode::Free);
-        // a3a4 — no piece at a3
-        assert!(game.make_move("a3a4").is_err());
+        // a3a4 — no piece at a3, but Free mode spawns a Queen and moves it.
+        assert!(game.make_move("a3a4").is_ok());
+        assert_eq!(game.ply_count(), 1);
+    }
+
+    #[test]
+    fn test_free_mode_legal_moves_is_empty() {
+        let mut game = Game::new();
+        game.set_rules_mode(RulesMode::Free);
+        // Free mode has no legal-move list.
+        assert!(game.legal_moves().is_empty());
+    }
+
+    #[test]
+    fn test_free_moves_is_empty() {
+        let mut game = Game::new();
+        game.set_rules_mode(RulesMode::Free);
+        // free_moves() returns empty — no move list in Free mode.
+        assert!(game.free_moves().is_empty());
     }
 
     #[test]
@@ -665,18 +651,16 @@ mod tests {
     }
 
     #[test]
-    fn test_free_moves_much_larger_than_standard() {
+    fn test_free_mode_has_no_move_list() {
         let game = Game::new();
         let standard = game.legal_moves().len();
+        assert_eq!(standard, 20);
 
         let mut free_game = Game::new();
         free_game.set_rules_mode(RulesMode::Free);
-        let free = free_game.free_moves().len();
-
-        // Free mode should have far more moves than standard
-        assert!(free > standard * 2);
-        // 16 pieces × 63 destinations ≈ 1008, minus captures of own pieces
-        assert!(free > 800);
+        // Free mode has no legal-move list at all.
+        assert_eq!(free_game.legal_moves().len(), 0);
+        assert_eq!(free_game.free_moves().len(), 0);
     }
 
     #[test]

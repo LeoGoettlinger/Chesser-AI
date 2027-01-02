@@ -327,6 +327,19 @@ impl ChessPlayer for LlmArenaPlayer {
         }
 
         // Fallback to random move.
+        if game.rules_mode() == crate::rules::RulesMode::Free {
+            // In Free mode, just hallucinate a random UCI move.
+            let files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            let ranks = ['1', '2', '3', '4', '5', '6', '7', '8'];
+            let mut rng = rand::thread_rng();
+            return Ok(format!(
+                "{}{}{}{}",
+                files[rng.gen_range(0..8)],
+                ranks[rng.gen_range(0..8)],
+                files[rng.gen_range(0..8)],
+                ranks[rng.gen_range(0..8)]
+            ));
+        }
         let moves = game.legal_moves();
         if moves.is_empty() {
             return Err(crate::bot::BotError::Engine("no legal moves".to_string()));

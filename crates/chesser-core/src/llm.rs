@@ -258,18 +258,34 @@ impl LlmProvider for KiloProvider {
             ));
         }
 
-        let system = "You are a chess engine. Given a FEN position, legal moves, and \
-                      move history, choose the best move. Respond ONLY with a JSON object \
-                      {\"uci\":\"e2e4\"} containing the UCI move. No explanation.";
+        let is_free = req.context.legal_moves.is_empty();
+        let system = if is_free {
+            "You are a chess engine in Free mode. There are no movement rules — \
+             you can hallucinate any well-formed UCI move (e.g. e2e4, a1h8, z9z9). \
+             Respond ONLY with a JSON object {\"uci\":\"e2e4\"} containing the UCI move. \
+             No explanation."
+        } else {
+            "You are a chess engine. Given a FEN position, legal moves, and \
+             move history, choose the best move. Respond ONLY with a JSON object \
+             {\"uci\":\"e2e4\"} containing the UCI move. No explanation."
+        };
 
-        let mut user = format!(
-            "FEN: {}\nLegal moves: {}\nMove history: {}\nChoose a move.",
-            req.context.fen,
-            req.context.legal_moves.join(", "),
-            req.context.move_history.join(" ")
-        );
+        let mut user = if is_free {
+            format!(
+                "FEN: {}\nFree mode — no legal-move list. Move history: {}\nChoose any UCI move.",
+                req.context.fen,
+                req.context.move_history.join(" ")
+            )
+        } else {
+            format!(
+                "FEN: {}\nLegal moves: {}\nMove history: {}\nChoose a move.",
+                req.context.fen,
+                req.context.legal_moves.join(", "),
+                req.context.move_history.join(" ")
+            )
+        };
         if let Some(fb) = &req.feedback {
-            user.push_str(&format!("\nNote: {fb}. Choose a different legal move."));
+            user.push_str(&format!("\nNote: {fb}. Choose a different move."));
         }
 
         let content = self.call_model(&self.config.model, system, &user).await?;
@@ -342,18 +358,34 @@ impl LlmProvider for OllamaProvider {
             self.config.base_url.trim_end_matches('/')
         );
 
-        let system = "You are a chess engine. Given a FEN position, legal moves, and \
-                      move history, choose the best move. Respond ONLY with a JSON object \
-                      {\"uci\":\"e2e4\"} containing the UCI move. No explanation.";
+        let is_free = req.context.legal_moves.is_empty();
+        let system = if is_free {
+            "You are a chess engine in Free mode. There are no movement rules — \
+             you can hallucinate any well-formed UCI move (e.g. e2e4, a1h8, z9z9). \
+             Respond ONLY with a JSON object {\"uci\":\"e2e4\"} containing the UCI move. \
+             No explanation."
+        } else {
+            "You are a chess engine. Given a FEN position, legal moves, and \
+             move history, choose the best move. Respond ONLY with a JSON object \
+             {\"uci\":\"e2e4\"} containing the UCI move. No explanation."
+        };
 
-        let mut user = format!(
-            "FEN: {}\nLegal moves: {}\nMove history: {}\nChoose a move.",
-            req.context.fen,
-            req.context.legal_moves.join(", "),
-            req.context.move_history.join(" ")
-        );
+        let mut user = if is_free {
+            format!(
+                "FEN: {}\nFree mode — no legal-move list. Move history: {}\nChoose any UCI move.",
+                req.context.fen,
+                req.context.move_history.join(" ")
+            )
+        } else {
+            format!(
+                "FEN: {}\nLegal moves: {}\nMove history: {}\nChoose a move.",
+                req.context.fen,
+                req.context.legal_moves.join(", "),
+                req.context.move_history.join(" ")
+            )
+        };
         if let Some(fb) = &req.feedback {
-            user.push_str(&format!("\nNote: {fb}. Choose a different legal move."));
+            user.push_str(&format!("\nNote: {fb}. Choose a different move."));
         }
 
         let body = serde_json::json!({
