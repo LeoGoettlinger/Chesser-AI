@@ -575,7 +575,6 @@ pub enum RulesError {
 pub use shakmaty::fen::Fen as ChessFen;
 pub use shakmaty::{CastlingMode as ChessCastlingMode, Move as ChessMove};
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -840,7 +839,12 @@ mod tests {
         game.make_move("h5f7").unwrap(); // 4. Qxf7#
         assert!(game.is_checkmate());
         assert!(game.is_game_over());
-        assert_eq!(game.state(), GameState::Finished { winner: PlayerColor::White });
+        assert_eq!(
+            game.state(),
+            GameState::Finished {
+                winner: PlayerColor::White
+            }
+        );
     }
 
     // --- LLM context ---
