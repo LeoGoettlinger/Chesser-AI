@@ -50,8 +50,13 @@ fn random_free_uci() -> String {
     let ranks = ['1', '2', '3', '4', '5', '6', '7', '8'];
     let f1 = files[rng.gen_range(0..8)];
     let r1 = ranks[rng.gen_range(0..8)];
-    let f2 = files[rng.gen_range(0..8)];
-    let r2 = ranks[rng.gen_range(0..8)];
+    let (f2, r2) = loop {
+        let f = files[rng.gen_range(0..8)];
+        let r = ranks[rng.gen_range(0..8)];
+        if f != f1 || r != r1 {
+            break (f, r);
+        }
+    };
     format!("{f1}{r1}{f2}{r2}")
 }
 
