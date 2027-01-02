@@ -81,10 +81,4 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' /tmp/clippy.log | grep -E "^(warning|error):|-->" | tr '\n' '|' | sed 's/^/::error::clippy-diagnostic: /'
           exit $status
       - name: Format check
-        run: |
-          set +e
-          cargo fmt -- --check 2>&1 | tee /tmp/fmt.log
-          status=${PIPESTATUS[0]}
-          sed 's/\x1b\[[0-9;]*m//g' /tmp/fmt.log | awk '/^Diff in/{if(buf!="")print "::error::fmt::" buf; buf=$0; next} {buf=buf " | " $0} END{if(buf!="")print "::error::fmt::" buf}'
-          sed 's/\x1b\[[0-9;]*m//g' /tmp/fmt.log >> "$GITHUB_STEP_SUMMARY"
-          exit $status
+        run: cargo fmt -- --check
