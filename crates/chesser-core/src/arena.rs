@@ -78,7 +78,11 @@ pub struct MatchOutcome {
 impl MatchOutcome {
     /// Export all games as PGN.
     pub fn to_pgn_all(&self, games: &[Game]) -> String {
-        games.iter().map(|g| g.to_pgn()).collect::<Vec<_>>().join("\n\n")
+        games
+            .iter()
+            .map(|g| g.to_pgn())
+            .collect::<Vec<_>>()
+            .join("\n\n")
     }
 
     /// Write telemetry as JSONL to a string.
@@ -125,9 +129,15 @@ impl ArenaMatch {
             };
 
             let (white_player, black_player) = if self.config.color_switch && game_num % 2 == 0 {
-                (&*self.black as &dyn ChessPlayer, &*self.white as &dyn ChessPlayer)
+                (
+                    &*self.black as &dyn ChessPlayer,
+                    &*self.white as &dyn ChessPlayer,
+                )
             } else {
-                (&*self.white as &dyn ChessPlayer, &*self.black as &dyn ChessPlayer)
+                (
+                    &*self.white as &dyn ChessPlayer,
+                    &*self.black as &dyn ChessPlayer,
+                )
             };
 
             let telemetry = Self::play_game(
@@ -359,7 +369,10 @@ pub async fn run_llm_arena(
     config: ArenaConfig,
     resilience: ResilienceConfig,
 ) -> Result<MatchOutcome, String> {
-    let white_client = Arc::new(Mutex::new(ResilientClient::new(white_provider, resilience.clone())));
+    let white_client = Arc::new(Mutex::new(ResilientClient::new(
+        white_provider,
+        resilience.clone(),
+    )));
     let black_client = Arc::new(Mutex::new(ResilientClient::new(black_provider, resilience)));
 
     let white_name = white_client.lock().await.model_name().to_string();
@@ -400,7 +413,7 @@ fn is_game_over_safe(game: &Game) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bot::{RandomBot, MaterialBot};
+    use crate::bot::{MaterialBot, RandomBot};
     use crate::rules::RulesMode;
 
     #[test]
@@ -529,5 +542,3 @@ mod tests {
         assert!(jsonl.is_empty());
     }
 }
-
-

@@ -446,7 +446,10 @@ fn build_arena_player(
         PlayerKind::Random => Ok(Box::new(RandomBot::with_name("Random"))),
         PlayerKind::Material => Ok(Box::new(MaterialBot::with_name("Material"))),
         PlayerKind::Uci => {
-            let path = args.engine.clone().unwrap_or_else(|| "stockfish".to_string());
+            let path = args
+                .engine
+                .clone()
+                .unwrap_or_else(|| "stockfish".to_string());
             let cfg = UciConfig {
                 path,
                 move_time_ms: 1000,
@@ -577,7 +580,9 @@ impl ChessPlayer for LlmPlayPlayer {
 
         let moves = game.legal_moves();
         if moves.is_empty() {
-            return Err(chesser_core::bot::BotError::Engine("no legal moves".to_string()));
+            return Err(chesser_core::bot::BotError::Engine(
+                "no legal moves".to_string(),
+            ));
         }
         let mut rng = rand::thread_rng();
         Ok(moves[rng.gen_range(0..moves.len())].clone())
@@ -586,16 +591,16 @@ impl ChessPlayer for LlmPlayPlayer {
 
 // Re-import for the impl block.
 use chesser_core::bot::ChessPlayer;
-use chesser_core::rules::Game;
 use chesser_core::resilience::ResilientClient;
+use chesser_core::rules::Game;
 
 // ---------------------------------------------------------------------------
 // Terminal board rendering
 // ---------------------------------------------------------------------------
 
 fn draw_board(game: &Game) {
-    use shakmaty::{File, Position, Rank, Square};
     use chesser_core::rules::PlayerColor;
+    use shakmaty::{File, Position, Rank, Square};
 
     println!();
     println!("   a b c d e f g h");
