@@ -193,9 +193,9 @@ struct ModelsArgs {
 // ---------------------------------------------------------------------------
 
 async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
+    use chesser_core::bot::{ChessPlayer, MaterialBot, RandomBot, UciConfig, UciEngine};
+    use chesser_core::resilience::{ResilienceConfig, ResilientClient};
     use chesser_core::rules::{Game, PlayerColor};
-    use chesser_core::bot::{ChessPlayer, MaterialBot, RandomBot, UciEngine, UciConfig};
-    use chesser_core::resilience::{ResilientClient, ResilienceConfig};
 
     let mut game = match &args.fen {
         Some(fen) => Game::from_fen(fen)?,
@@ -212,7 +212,10 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
         Opponent::Random => Box::new(RandomBot::new()),
         Opponent::Material => Box::new(MaterialBot::new()),
         Opponent::Uci => {
-            let path = args.engine.clone().unwrap_or_else(|| "stockfish".to_string());
+            let path = args
+                .engine
+                .clone()
+                .unwrap_or_else(|| "stockfish".to_string());
             let cfg = UciConfig {
                 path,
                 skill_level: args.skill,
@@ -232,7 +235,9 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
     draw_board(&game);
     println!();
     println!("You play White. Opponent: {}", opponent.name());
-    println!("Enter moves in UCI (e.g. e2e4). Type 'toggle' to switch rules on/off. 'quit' to exit.\n");
+    println!(
+        "Enter moves in UCI (e.g. e2e4). Type 'toggle' to switch rules on/off. 'quit' to exit.\n"
+    );
 
     while !game.is_game_over() {
         // Human (White) moves first.
@@ -242,12 +247,16 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
                 println!("Game aborted.");
                 break;
             }
-            if uci.trim().eq_ignore_ascii_case("toggle") || uci.trim().eq_ignore_ascii_case("rules") {
+            if uci.trim().eq_ignore_ascii_case("toggle") || uci.trim().eq_ignore_ascii_case("rules")
+            {
                 game.toggle_rules();
-                println!("Rules mode: {}", match game.rules_mode() {
-                    chesser_core::rules::RulesMode::Standard => "Standard",
-                    chesser_core::rules::RulesMode::Free => "Free (no movement rules)",
-                });
+                println!(
+                    "Rules mode: {}",
+                    match game.rules_mode() {
+                        chesser_core::rules::RulesMode::Standard => "Standard",
+                        chesser_core::rules::RulesMode::Free => "Free (no movement rules)",
+                    }
+                );
                 continue;
             }
             match game.make_move(uci.trim()) {
@@ -266,7 +275,10 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
             break;
         }
 
-        let mv = opponent.choose_move(&game).await.map_err(|e| anyhow::anyhow!(e))?;
+        let mv = opponent
+            .choose_move(&game)
+            .await
+            .map_err(|e| anyhow::anyhow!(e))?;
         let is_legal = if game.rules_mode() == chesser_core::rules::RulesMode::Free {
             mv.len() >= 4
         } else {
@@ -316,7 +328,7 @@ async fn cmd_play(args: PlayArgs) -> anyhow::Result<()> {
 // ---------------------------------------------------------------------------
 
 async fn cmd_arena(args: ArenaArgs) -> anyhow::Result<()> {
-    use chesser_core::arena::{ArenaConfig, ArenaMatch, run_llm_arena};
+    use chesser_core::arena::{run_llm_arena, ArenaConfig, ArenaMatch};
     use chesser_core::bot::ChessPlayer;
     use chesser_core::resilience::ResilienceConfig;
 
@@ -356,15 +368,20 @@ async fn cmd_arena(args: ArenaArgs) -> anyhow::Result<()> {
         if args.white == PlayerKind::Llm && args.black == PlayerKind::Llm {
             let white_provider = make_llm_provider(args.provider, &args.white_model);
             let black_provider = make_llm_provider(args.provider, &args.black_model);
-            run_llm_arena(white_provider, black_provider, config, ResilienceConfig::default())
-                .await
-                .map_err(|e| anyhow::anyhow!(e))?
+            run_llm_arena(
+                white_provider,
+                black_provider,
+                config,
+                ResilienceConfig::default(),
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!(e))?
         } else {
             // Mixed: build an ArenaMatch directly.
             ArenaMatch::new(white_box, black_box, config)
-            .run()
-            .await
-            .map_err(|e| anyhow::anyhow!(e))?
+                .run()
+                .await
+                .map_err(|e| anyhow::anyhow!(e))?
         }
     } else {
         // Bot vs Bot.
@@ -379,8 +396,13 @@ async fn cmd_arena(args: ArenaArgs) -> anyhow::Result<()> {
     for g in &outcome.games {
         println!(
             "Game {}: {} vs {} — {} ({} plies, {} rate limits, {} invalid moves)",
-            g.game_number, g.white_player, g.black_player, g.result, g.ply_count,
-            g.rate_limit_count, g.invalid_move_count
+            g.game_number,
+            g.white_player,
+            g.black_player,
+            g.result,
+            g.ply_count,
+            g.rate_limit_count,
+            g.invalid_move_count
         );
     }
     println!(
@@ -415,8 +437,8 @@ fn build_arena_player(
     is_white: bool,
     model: &str,
 ) -> anyhow::Result<Box<dyn ChessPlayer>> {
-    use chesser_core::bot::{MaterialBot, RandomBot, UciEngine, UciConfig};
-    use chesser_core::resilience::{ResilientClient, ResilienceConfig};
+    use chesser_core::bot::{MaterialBot, RandomBot, UciConfig, UciEngine};
+    use chesser_core::resilience::{ResilienceConfig, ResilientClient};
 
     let kind = if is_white { args.white } else { args.black };
 

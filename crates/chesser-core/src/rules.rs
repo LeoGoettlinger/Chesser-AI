@@ -155,6 +155,12 @@ impl Game {
     pub fn legal_moves(&self) -> Vec<String> {
         match self.rules_mode {
             RulesMode::Standard => {
+                // A side with no king (possible in a mixed Free/Standard
+                // game after a king capture) has no legal moves; calling
+                // shakmaty's legal_moves() would panic without a king.
+                if !self.has_king_to_move() {
+                    return Vec::new();
+                }
                 self.position
                     .legal_moves()
                     .iter()
@@ -167,8 +173,9 @@ impl Game {
 
     /// All legal moves as `shakmaty::Move` objects.
     /// In Free mode there is no legal-move list, so this returns an empty list.
+    /// A Standard-mode side with no king also gets an empty list.
     pub fn legal_moves_raw(&self) -> MoveList {
-        if self.rules_mode == RulesMode::Free {
+        if self.rules_mode == RulesMode::Free || !self.has_king_to_move() {
             MoveList::new()
         } else {
             self.position.legal_moves()
@@ -362,12 +369,30 @@ impl Game {
         moves
     }
 
+    /// Whether the side to move still has a king on the board.
+    ///
+    /// In Free mode a king may have been captured (king captures are
+    /// allowed), so this can be false. shakmaty's standard-rule methods
+    /// assume a king exists and panic otherwise — every caller must guard
+    /// on this before delegating.
+    fn has_king_to_move(&self) -> bool {
+        self.position
+            .board()
+            .king_of(self.position.turn())
+            .is_some()
+    }
+
     /// Check if the game is over (checkmate, stalemate, etc.).
     /// In Free mode the game never ends by standard chess rules (king
-    /// captures are allowed), so this always returns false.
+    /// captures are allowed), so this always returns false. In Standard
+    /// mode, a side with no king (captured during a mixed Free/Standard
+    /// game) is treated as game over.
     pub fn is_game_over(&self) -> bool {
         if self.rules_mode == RulesMode::Free {
             return false;
+        }
+        if !self.has_king_to_move() {
+            return true;
         }
         self.position.is_game_over()
     }
@@ -375,7 +400,7 @@ impl Game {
     /// Check if the side to move is in check.
     /// In Free mode there are no movement rules, so this is always false.
     pub fn is_check(&self) -> bool {
-        if self.rules_mode == RulesMode::Free {
+        if self.rules_mode == RulesMode::Free || !self.has_king_to_move() {
             return false;
         }
         self.position.is_check()
@@ -384,9 +409,13 @@ impl Game {
     /// Check if the side to move is in checkmate.
     /// In Free mode this is always false (no legal-move list, kings may be
     /// captured, so shakmaty's checkmate detection would panic without a king).
+    /// A Standard-mode side with no king is treated as checkmated (captured).
     pub fn is_checkmate(&self) -> bool {
         if self.rules_mode == RulesMode::Free {
             return false;
+        }
+        if !self.has_king_to_move() {
+            return true;
         }
         self.position.is_checkmate()
     }
@@ -394,7 +423,7 @@ impl Game {
     /// Check if the side to move is in stalemate.
     /// In Free mode this is always false (would panic without a king).
     pub fn is_stalemate(&self) -> bool {
-        if self.rules_mode == RulesMode::Free {
+        if self.rules_mode == RulesMode::Free || !self.has_king_to_move() {
             return false;
         }
         self.position.is_stalemate()
