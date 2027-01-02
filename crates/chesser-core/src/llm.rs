@@ -214,7 +214,9 @@ impl KiloProvider {
         // Try to extract {"uci":"..."} from the response.
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(content) {
             if let Some(uci) = v.get("uci").and_then(|u| u.as_str()) {
-                return Ok(LlmMove { uci: uci.to_string() });
+                return Ok(LlmMove {
+                    uci: uci.to_string(),
+                });
             }
         }
         // Fallback: regex-like extraction of a UCI pattern (e.g. e2e4).
@@ -256,9 +258,7 @@ impl LlmProvider for KiloProvider {
 
     async fn request_move(&self, req: &LlmRequest) -> Result<LlmMove, LlmError> {
         if self.config.api_key.is_empty() {
-            return Err(LlmError::Provider(
-                "KILO_API_KEY not set".to_string(),
-            ));
+            return Err(LlmError::Provider("KILO_API_KEY not set".to_string()));
         }
 
         let is_free = req.context.legal_moves.is_empty();

@@ -1,15 +1,11 @@
 //! Chess rules engine — single source of truth for legality, FEN/PGN,
 //! and draw detection. Built on top of `shakmaty` 0.30.0.
 
-use shakmaty::{
-    fen::Fen,
-    uci::UciMove,
-    san::San,
-    zobrist::Zobrist64,
-    EnPassantMode, CastlingMode, FromSetup, Position,
-    Chess, Move, MoveList, PlayError,
-};
 use serde::{Deserialize, Serialize};
+use shakmaty::{
+    fen::Fen, san::San, uci::UciMove, zobrist::Zobrist64, CastlingMode, Chess, EnPassantMode,
+    FromSetup, Move, MoveList, PlayError, Position,
+};
 use std::str::FromStr;
 
 /// Which side a player controls.
@@ -92,11 +88,8 @@ impl Default for Game {
 impl Game {
     /// Create a new game from the standard starting position.
     pub fn new() -> Self {
-        let start = Chess::from_setup(
-            shakmaty::Setup::default(),
-            CastlingMode::Chess960,
-        )
-        .expect("standard start position is valid");
+        let start = Chess::from_setup(shakmaty::Setup::default(), CastlingMode::Chess960)
+            .expect("standard start position is valid");
         let fen = Fen::from_position(&start, EnPassantMode::Legal);
         let hash = start.zobrist_hash::<Zobrist64>(EnPassantMode::Legal);
         Game {
@@ -112,8 +105,7 @@ impl Game {
 
     /// Create a game from a FEN string.
     pub fn from_fen(fen_str: &str) -> Result<Game, RulesError> {
-        let fen = Fen::from_str(fen_str)
-            .map_err(|e| RulesError::InvalidFen(format!("{e}")))?;
+        let fen = Fen::from_str(fen_str).map_err(|e| RulesError::InvalidFen(format!("{e}")))?;
         let position = fen
             .into_position::<Chess>(CastlingMode::Chess960)
             .map_err(|e| RulesError::InvalidFen(format!("{e}")))?;
@@ -199,8 +191,7 @@ impl Game {
         }
 
         let move_list = self.position.legal_moves();
-        let um = UciMove::from_str(uci)
-            .map_err(|e| RulesError::InvalidMove(format!("bad UCI: {e}")))?;
+        let um = UciMove::from_str(uci).map_err(|e| RulesError::InvalidMove(format!("bad UCI: {e}")))?;
         let mv = um
             .to_move(&self.position)
             .map_err(|_| RulesError::InvalidMove(format!("not legal: {uci}")))?;
@@ -284,7 +275,8 @@ impl Game {
     fn record_free_move(&mut self, mv: Move) -> Result<(), RulesError> {
         // Update en-passant square tracking from the FEN.
         let new_ep = Fen::from_position(&self.position, EnPassantMode::Legal);
-        let ep_square = new_ep.to_string()
+        let ep_square = new_ep
+            .to_string()
             .split_whitespace()
             .nth(3)
             .and_then(|s| s.parse::<u64>().ok());
@@ -322,7 +314,8 @@ impl Game {
 
         // Update en-passant square tracking from the FEN.
         let new_ep = Fen::from_position(&self.position, EnPassantMode::Legal);
-        let ep_square = new_ep.to_string()
+        let ep_square = new_ep
+            .to_string()
             .split_whitespace()
             .nth(3)
             .and_then(|s| s.parse::<u64>().ok());

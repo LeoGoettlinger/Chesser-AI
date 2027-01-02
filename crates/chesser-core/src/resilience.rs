@@ -41,10 +41,7 @@ pub struct Backoff {
 
 impl Backoff {
     pub fn new(config: ResilienceConfig) -> Self {
-        Backoff {
-            config,
-            attempt: 0,
-        }
+        Backoff { config, attempt: 0 }
     }
 
     /// The delay for the current attempt (exponential with jitter).
@@ -109,7 +106,10 @@ impl ResilientClient {
     }
 
     /// Request a move with full resilience: backoff, pacing, and fallback.
-    pub async fn request_move(&mut self, req: &LlmRequest) -> Result<crate::llm::LlmMove, LlmError> {
+    pub async fn request_move(
+        &mut self,
+        req: &LlmRequest,
+    ) -> Result<crate::llm::LlmMove, LlmError> {
         self.stats.total_requests += 1;
 
         // Pacing: wait before the request.
@@ -186,9 +186,7 @@ impl ResilientClient {
         // The KiloProvider exposes fallback models via available_models().
         let models = self.provider.available_models();
         let current = self.provider.model_name();
-        models
-            .into_iter()
-            .find(|m| m.as_str() != current)
+        models.into_iter().find(|m| m.as_str() != current)
     }
 }
 
