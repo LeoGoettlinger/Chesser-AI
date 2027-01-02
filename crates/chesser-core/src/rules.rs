@@ -261,7 +261,7 @@ impl Game {
             };
             // Remove any piece at the destination (capture).
             self.position.set_piece_at(to, None);
-            let piece = shakmaty::Piece::new(role, color);
+            let piece = shakmaty::Piece { role, color };
             self.position.set_piece_at(to, Some(piece));
             // Record the move in history (promotion is None for spawns).
             let mv = Move::Normal {
